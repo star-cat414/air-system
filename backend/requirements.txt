@@ -1,0 +1,14 @@
+# Direct dependencies verified on Python 3.14.5 (Windows 11).
+# Install from backend/: .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+python-dotenv==1.2.4
+
+# Development / tests
+httpx==0.29.0
+pytest==9.2.0
