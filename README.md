@@ -4,18 +4,15 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 11 status:** Phases 3–10 plus the Incident Investigation & Threat Intelligence
-> Center — extended incident lifecycle (`contained`, `false_positive` with required
-> explanation, `informational` severity), investigation progress, note kinds with
-> author/admin editing, validated evidence references, a merged real-evidence timeline
-> (audit + alerts + response actions), IP investigation from locally observed telemetry,
-> locally managed threat indicators (manual + sync-from-alerts derivation, no external
-> providers), and response-history integration on the incident detail page. Investigation
-> never executes firewall actions and never bypasses the Phase 9 response engine.
+> **Phase 12 status:** Phases 3–11 plus SOC Reports & Security Analytics — range-synchronized
+> KPI cards and Recharts trends (alerts, incidents, responses, firewall activity) over a new
+> read-only `GET /api/reports/overview`, backend-generated CSV and PDF exports for seven report
+> types with formula-injection protection and row limits, audit-backed report history, and a
+> rebuilt Reports workspace. All figures come from PostgreSQL via FastAPI; nothing is fabricated.
 >
-> Phase 11 is verified by backend tests, frontend lint/typecheck/build and a live smoke
-> test. See [`docs/phase-11-verification-report.md`](docs/phase-11-verification-report.md),
-> [`docs/incident-management.md`](docs/incident-management.md) and
+> Phase 12 is verified by backend tests, frontend lint/typecheck/build and a live export smoke
+> test. See [`docs/phase-12-verification-report.md`](docs/phase-12-verification-report.md),
+> [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
 > [`docs/frontend-guide.md`](docs/frontend-guide.md).
 
 ## Stack
@@ -113,7 +110,8 @@ automated-incident-response/
 │   ├── phase-9-verification-report.md
 │   ├── frontend-guide.md
 │   ├── phase-10-verification-report.md
-│   └── phase-11-verification-report.md
+│   ├── phase-11-verification-report.md
+│   └── phase-12-verification-report.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -328,7 +326,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–11 scope
+## Phase 3–12 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -413,14 +411,22 @@ observed telemetry (`GET /api/investigation/ip`), and locally managed threat ind
 no external intelligence services, no firewall execution from investigation pages. See
 `docs/phase-11-verification-report.md`.
 
-Not delivered: automated incident creation/correlation, backend PDF generation (browser print
-instead) and Docker. Phase 5
+Phase 12 delivered: SOC Reports & Security Analytics — range-synchronized KPI cards (alerts by
+severity, incidents by status incl. false positives, response outcomes, firewall blocks),
+alert/incident/response trend charts, attack-category and severity distributions,
+backend-generated CSV (formula-injection-safe, 1,000-row cap) and PDF (ReportLab) exports for
+seven report types, audit-backed report history, and custom-range/severity/category filters
+(max 90 days). See `docs/phase-12-verification-report.md`.
+
+Not delivered: automated incident creation/correlation and Docker. Phase 5
 adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
 columns on `alerts`; Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle
 status constraint and the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508`
 (policy conditions/priority/versioning, decision-record fields on `response_actions`); Phase 8
 adds no migration; Phase 9 adds `e9a2f7c5d8b1` (approval/expiry fields, policy block duration,
-executing/unblock-pending statuses). No existing alert rows are modified or deleted.
+executing/unblock-pending statuses); Phase 11 adds `f8b3d9e2c6a4` (evidence/threat-indicator
+tables, note kind, lifecycle/severity check expansions); Phase 12 adds no migration. No existing
+alert rows are modified or deleted.
 
 ## Manual remaining setup
 
@@ -464,4 +470,5 @@ executing/unblock-pending statuses). No existing alert rows are modified or dele
 - [Frontend guide](docs/frontend-guide.md)
 - [Phase 10 verification report](docs/phase-10-verification-report.md)
 - [Phase 11 verification report](docs/phase-11-verification-report.md)
+- [Phase 12 verification report](docs/phase-12-verification-report.md)
 - [Agent/coding rules](AGENTS.md)

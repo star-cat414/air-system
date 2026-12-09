@@ -89,13 +89,14 @@ export function AlertsTrendChart({ data }: { data: DashboardTimeBucket[] }) {
 export function SeverityDonut({
   counts,
 }: {
-  counts: { critical: number; high: number; medium: number; low: number };
+  counts: { critical: number; high: number; medium: number; low: number; informational?: number };
 }) {
   const data = [
     { name: "Critical", value: counts.critical, fill: COLORS.critical },
     { name: "High", value: counts.high, fill: COLORS.high },
     { name: "Medium", value: counts.medium, fill: COLORS.medium },
     { name: "Low", value: counts.low, fill: COLORS.low },
+    { name: "Informational", value: counts.informational ?? 0, fill: "#94A3B8" },
   ].filter((entry) => entry.value > 0);
   const total = data.reduce((sum, entry) => sum + entry.value, 0);
 
@@ -222,3 +223,55 @@ export function ResponseActivityChart({ data }: { data: DashboardResponseBucket[
     </div>
   );
 }
+
+
+const INCIDENT_TREND_COLORS: Record<string, string> = {
+  new: "#F59E0B",
+  open: "#3B82F6",
+  investigating: "#F97316",
+  contained: "#8B5CF6",
+  resolved: "#10B981",
+  closed: "#64748B",
+  false_positive: "#94A3B8",
+};
+
+export function IncidentTrendChart({
+  data,
+}: {
+  data: Array<Record<string, number | string>>;
+}) {
+  if (data.length === 0) {
+    return <p className="py-10 text-center text-xs text-soc-faint">No incident trend data for this period.</p>;
+  }
+  return (
+    <div className="h-64 w-full" role="img" aria-label="Incident trends by status">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+          <CartesianGrid stroke="#263354" strokeOpacity={0.5} vertical={false} />
+          <XAxis
+            dataKey="bucket"
+            tickFormatter={formatBucket}
+            tick={{ fill: "#9AA8C7", fontSize: 10 }}
+            axisLine={{ stroke: "#263354" }}
+            tickLine={false}
+            minTickGap={24}
+          />
+          <YAxis tick={{ fill: "#9AA8C7", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          {Object.keys(INCIDENT_TREND_COLORS).map((status) => (
+            <Bar
+              key={status}
+              dataKey={status}
+              stackId="incidents"
+              fill={INCIDENT_TREND_COLORS[status]}
+              name={status}
+              radius={status === "false_positive" ? [6, 6, 0, 0] : undefined}
+            />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+

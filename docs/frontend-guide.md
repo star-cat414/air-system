@@ -63,7 +63,7 @@ palette colours readable on both themes.
 | `/policies`, `/policies/{id}` | Policy CRUD (admin), enable/disable, soft-delete, history, evaluate panel, approvals |
 | `/response` | Response mode banner + admin mode controls, pending approvals, expiring blocks, recent actions |
 | `/response-history` | All response actions with result-group filters + pagination |
-| `/reports` | Overview aggregates + incident statistics; CSV export (client-generated from live data) and print/PDF |
+| `/reports` | Phase 12 analytics: 24h/7d/30d/90d + custom-range, severity/category filters synchronized across KPIs/charts; backend CSV/PDF export (7 report types) and audit-backed history |
 | `/audit-logs` | `GET /audit-logs` search/filter/pagination (admin, read-only) |
 | `/system-health` | API/DB, Wazuh Manager/Indexer, SSH/UFW probes; Suricata/Nginx/CPU/memory/disk shown as Unknown (no probe exists) |
 | `/settings` | Profile, theme, browser-local notification preferences, API/response-mode status (secrets never shown) |
@@ -83,7 +83,10 @@ kinds with author/admin editing, and the merged audit+alert+response timeline.
   enforce same-origin + CSRF double-submit, forward the session token, and
   whitelist exact upstream paths (`lib/*-proxy.ts`).
 - Time filters use the `range` query param (`24|168|720` hours) on
-  Overview/Reports; pills are plain links so the pages stay server-rendered.
+  Overview; Reports (Phase 12) adds `2160` plus custom `start_time`/`end_time`
+  (≤90 days, validated by the backend) and synchronized severity/category
+  filters; pills are plain links so the pages stay server-rendered. Report
+  exports stream through the CSRF-protected BFF (`lib/reports-proxy.ts`).
 - Polling: pages are request-rendered (no WebSocket backend exists);
   lists refresh after mutations via `router.refresh()`. Adding WebSockets
   would require a new backend transport — intentionally not fabricated.

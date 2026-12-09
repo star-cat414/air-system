@@ -11,6 +11,7 @@ from app.api.routes import (
     integrations,
     investigation,
     policies,
+    reports,
     response,
     system,
     users,
@@ -28,3 +29,4 @@ api_router.include_router(firewall.router)
 api_router.include_router(response.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(investigation.router)
+api_router.include_router(reports.router)

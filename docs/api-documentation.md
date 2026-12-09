@@ -95,3 +95,13 @@ See `docs/automated-response-workflow.md`.
 Incident lifecycle additionally allows `contained` and explanation-required
 `false_positive` (admin-only reopen), severity `informational`, list filter
 `destination_ip`, and responses include `progress_pct`.
+
+## Reports & analytics (Phase 12)
+| Endpoint | Auth | Description |
+|---|---|---|
+| `GET /reports/overview` | `reports:read` | Aggregates for 24h/7d/30d/90d presets or validated custom UTC range (≤90d), optional `severity`/`category`: KPIs, alert & incident time series, severity distribution, categories, response activity, firewall activity |
+| `POST /reports/export/csv` | `reports:read` (+`audit:read` for `audit`) | Backend CSV for `overview|alerts|incidents|responses|firewall|threat-intel|audit`; UTF-8, formula-injection escaped, 1,000-row cap (`X-Export-Truncated`); audit-logged |
+| `POST /reports/export/pdf` | `reports:read` (+`audit:read` for `audit`) | Backend ReportLab PDF (A4): title/period, executive summary, KPI table, findings, detailed tables, limitations, page numbers; audit-logged |
+| `GET /reports/history` | `reports:read` | Generated-report history reconstructed from `report.generated` audit events (on-demand generation; no stored files) |
+
+No migration: Phase 12 is read-only aggregation over existing tables.

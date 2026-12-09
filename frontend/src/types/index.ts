@@ -660,3 +660,59 @@ export interface FirewallBlockResult {
   status: string;
   message: string;
 }
+
+
+export interface ReportsOverview {
+  generated_at: string;
+  period_start: string;
+  period_end: string;
+  range_hours: number;
+  severity_filter: string | null;
+  category_filter: string | null;
+  alerts_total: number;
+  alerts_previous_total: number;
+  alerts_trend_pct: number | null;
+  severity_counts: Record<string, number>;
+  timeseries: DashboardTimeBucket[];
+  categories: DashboardCategoryCount[];
+  incidents_total: number;
+  incidents_active: number;
+  incidents_resolved: number;
+  incidents_false_positive: number;
+  incident_status_counts: Record<string, number>;
+  incident_trends: Array<Record<string, number | string>>;
+  responses_total: number;
+  responses_succeeded: number;
+  responses_failed: number;
+  responses_simulated: number;
+  responses_pending: number;
+  pending_approvals: number;
+  response_activity: DashboardResponseBucket[];
+  firewall_blocks_created: number;
+  firewall_unblocks: number;
+  firewall_expired: number;
+  firewall_failed: number;
+  blocked_ips_active: number;
+}
+
+export interface ReportHistoryItem {
+  id: string;
+  report_name: string;
+  report_type: string;
+  export_format: string;
+  generated_by_id: string | null;
+  generated_by_username: string | null;
+  generated_at: string;
+  period_start: string | null;
+  period_end: string | null;
+  status: string;
+}
+
+export interface ReportHistoryListResponse {
+  items: ReportHistoryItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
