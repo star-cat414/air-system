@@ -5,9 +5,11 @@ import {
   FileBarChart2,
   Flame,
   LayoutDashboard,
+  Radar,
   ScrollText,
   Settings,
   ShieldAlert,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -15,6 +17,8 @@ import type { NavigationItem } from "@/types";
 
 export interface NavItem extends NavigationItem {
   icon: LucideIcon;
+  /** UI hint only. FastAPI still enforces every permission. */
+  requiredPermissions?: string[];
 }
 
 export interface NavSection {
@@ -37,18 +41,28 @@ export const navigationSections: NavSection[] = [
         href: "/alerts",
         description: "Wazuh and Suricata alert queue",
         icon: BellRing,
+        requiredPermissions: ["alerts:read"],
+      },
+      {
+        label: "Wazuh",
+        href: "/wazuh",
+        description: "Manager, Indexer and live telemetry",
+        icon: Radar,
+        requiredPermissions: ["wazuh:read"],
       },
       {
         label: "Incidents",
         href: "/incidents",
         description: "Investigation and response workflow",
         icon: ShieldAlert,
+        requiredPermissions: ["incidents:read"],
       },
       {
         label: "Firewall",
         href: "/firewall",
         description: "Restricted UFW control plane",
         icon: Flame,
+        requiredPermissions: ["firewall:read"],
       },
     ],
   },
@@ -60,18 +74,21 @@ export const navigationSections: NavSection[] = [
         href: "/policies",
         description: "Response and escalation rules",
         icon: ClipboardList,
+        requiredPermissions: ["policies:read"],
       },
       {
         label: "Reports",
         href: "/reports",
         description: "Operational and executive reporting",
         icon: FileBarChart2,
+        requiredPermissions: ["reports:read"],
       },
       {
         label: "Audit Logs",
         href: "/audit-logs",
         description: "Immutable action history",
         icon: ScrollText,
+        requiredPermissions: ["audit:read"],
       },
     ],
   },
@@ -79,16 +96,25 @@ export const navigationSections: NavSection[] = [
     label: "Platform",
     items: [
       {
+        label: "Users",
+        href: "/users",
+        description: "Accounts, roles and access status",
+        icon: UsersRound,
+        requiredPermissions: ["users:read"],
+      },
+      {
         label: "System Health",
         href: "/system-health",
         description: "API, database and integrations",
         icon: Activity,
+        requiredPermissions: ["system:health"],
       },
       {
         label: "Settings",
         href: "/settings",
         description: "Platform configuration",
         icon: Settings,
+        requiredPermissions: ["system:settings"],
       },
     ],
   },
@@ -101,5 +127,17 @@ export const navigationItems: NavItem[] = navigationSections.flatMap(
 export function findNavigationItem(pathname: string): NavItem | undefined {
   return navigationItems.find(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+}
+
+export function canSeeNavigationItem(
+  item: NavItem,
+  permissions: readonly string[],
+): boolean {
+  if (!item.requiredPermissions?.length) {
+    return true;
+  }
+  return item.requiredPermissions.every((permission) =>
+    permissions.includes(permission),
   );
 }

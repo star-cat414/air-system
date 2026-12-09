@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  Database,
-  LockKeyhole,
-  Network,
-  ShieldCheck,
-} from "lucide-react";
+import { Activity, Database, Network, ShieldCheck } from "lucide-react";
 
 import { BrandMark } from "@/components/brand-mark";
+import { LoginForm } from "@/components/login-form";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -18,8 +11,9 @@ export const metadata: Metadata = {
 
 const foundationItems = [
   { label: "FastAPI control plane", value: "Ready", icon: Activity },
-  { label: "PostgreSQL configuration", value: "Prepared", icon: Database },
-  { label: "Wazuh telemetry", value: "Phase 2", icon: Network },
+  { label: "JWT access tokens", value: "Enabled", icon: ShieldCheck },
+  { label: "PostgreSQL audit trail", value: "Enabled", icon: Database },
+  { label: "Wazuh telemetry", value: "Later phase", icon: Network },
 ] as const;
 
 export default function LoginPage() {
@@ -85,7 +79,7 @@ export default function LoginPage() {
           <div className="mb-10 flex items-center justify-between lg:hidden">
             <BrandMark />
             <span className="rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-accent">
-              Phase 1
+              Phase 3
             </span>
           </div>
 
@@ -95,57 +89,12 @@ export default function LoginPage() {
               Sign in to AIR/SOC
             </h2>
             <p className="mt-2 text-sm leading-6 text-soc-muted">
-              Authentication is a placeholder in Phase 1. No credentials are
-              verified or stored.
+              Use the account issued by your administrator. Access is limited by
+              your assigned role.
             </p>
           </div>
 
-          <div className="space-y-4" aria-disabled="true">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-soc-muted">
-                Analyst email
-              </span>
-              <input
-                type="email"
-                placeholder="analyst@airsoc.local"
-                autoComplete="off"
-                disabled
-                className="w-full rounded-lg border border-soc-line bg-black/20 px-3.5 py-2.5 text-sm text-soc-faint outline-none placeholder:text-soc-faint/60 disabled:cursor-not-allowed"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-soc-muted">
-                Password
-              </span>
-              <div className="relative">
-                <input
-                  type="password"
-                  placeholder="••••••••••••"
-                  autoComplete="off"
-                  disabled
-                  className="w-full rounded-lg border border-soc-line bg-black/20 px-3.5 py-2.5 pr-10 text-sm text-soc-faint outline-none placeholder:text-soc-faint/60 disabled:cursor-not-allowed"
-                />
-                <LockKeyhole
-                  className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-soc-faint/60"
-                  aria-hidden="true"
-                />
-              </div>
-            </label>
-
-            <div className="rounded-lg border border-soc-amber/15 bg-soc-amber/[0.05] px-3.5 py-2.5 text-[11px] leading-5 text-soc-amber/90">
-              Sign-in is disabled until authentication is implemented. Use the
-              dashboard preview below.
-            </div>
-
-            <Link
-              href="/overview"
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-soc-accent/30 bg-soc-accent/10 px-4 py-2.5 text-sm font-medium text-soc-accent transition hover:border-soc-accent/50 hover:bg-soc-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent"
-            >
-              Continue to dashboard preview
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
+          <LoginForm />
 
           <p className="mt-8 border-t border-soc-line/70 pt-5 text-center font-mono text-[9px] uppercase tracking-[0.13em] text-soc-faint">
             Authorized use only · local development

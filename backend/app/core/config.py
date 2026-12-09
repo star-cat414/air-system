@@ -1,10 +1,17 @@
 """Application configuration loaded from environment variables and ``.env``."""
 
+import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+WAZUH_INDEX_PATTERN = re.compile(r"^wazuh-alerts[a-z0-9._-]*\*?$")
 
 
 class Settings(BaseSettings):
@@ -39,13 +46,45 @@ class Settings(BaseSettings):
 
     # PostgreSQL (SQLAlchemy 2.x + psycopg 3).
     database_url: SecretStr = SecretStr(
-        "postgresql+psycopg://air_user:CHANGE_ME@localhost:5432/air_system"
+        "postgresql+psycopg://air_user:CHANGE_ME@localhost:5432/"
+        "automated_incident_response"
     )
     database_pool_size: int = Field(default=5, ge=1, le=50)
     database_max_overflow: int = Field(default=10, ge=0, le=50)
     database_pool_recycle_seconds: int = Field(default=1800, ge=60)
     database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
     database_echo: bool = False
+
+    # Authentication (Phase 3). The secret is mandatory outside tests and must be
+    # generated locally; never commit a real value.
+    jwt_secret_key: SecretStr = SecretStr("")
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = "air-soc-control-plane"
+    access_token_expire_minutes: int = Field(default=15, ge=5, le=1440)
+    auth_cookie_name: str = "air_access_token"
+    csrf_cookie_name: str = "air_csrf_token"
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: Literal["lax", "strict"] = "lax"
+
+    # Wazuh integration (Phase 4). Empty URLs mean the integration is not
+    # configured; the control plane and Phase 1-3 features keep working.
+    wazuh_manager_url: str = ""
+    wazuh_manager_username: SecretStr = SecretStr("")
+    wazuh_manager_password: SecretStr = SecretStr("")
+    wazuh_indexer_url: str = ""
+    wazuh_indexer_username: SecretStr = SecretStr("")
+    wazuh_indexer_password: SecretStr = SecretStr("")
+    wazuh_indexer_alerts_index: str = "wazuh-alerts-*"
+    wazuh_ssl_verify: bool = True
+    wazuh_ca_bundle: str | None = None
+    wazuh_connect_timeout: float = Field(default=10.0, ge=1.0, le=120.0)
+    wazuh_read_timeout: float = Field(default=30.0, ge=1.0, le=300.0)
+    wazuh_max_alerts_per_sync: int = Field(default=1000, ge=1, le=10000)
+    wazuh_sync_page_size: int = Field(default=200, ge=1, le=500)
+    wazuh_sync_lookback_minutes: int = Field(default=60, ge=1, le=10080)
+    wazuh_sync_max_window_hours: int = Field(default=24, ge=1, le=168)
+    wazuh_sync_interval_seconds: int = Field(default=300, ge=30, le=86400)
+    wazuh_sync_enabled: bool = False
 
     @field_validator("api_prefix")
     @classmethod
@@ -80,7 +119,108 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DATABASE_URL must use postgresql+psycopg:// (SQLAlchemy + psycopg 3)."
             )
+
+        try:
+            parsed = make_url(url)
+        except ArgumentError as exc:
+            raise ValueError("DATABASE_URL is not a valid SQLAlchemy URL.") from exc
+
+        if not parsed.database:
+            raise ValueError("DATABASE_URL must include a database name.")
+        if parsed.username and parsed.username.lower() in {"postgres", "postgresql"}:
+            raise ValueError(
+                "DATABASE_URL must not use the PostgreSQL superuser account."
+            )
         return value
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        secret = value.get_secret_value()
+        if not secret:
+            raise ValueError(
+                "JWT_SECRET_KEY is required. Generate one locally and place it in .env."
+            )
+        if "CHANGE_ME" in secret:
+            raise ValueError("JWT_SECRET_KEY must not use the example placeholder.")
+        if len(secret) < 32:
+            raise ValueError("JWT_SECRET_KEY must be at least 32 characters long.")
+        return value
+
+    @field_validator("wazuh_manager_url", "wazuh_indexer_url")
+    @classmethod
+    def validate_wazuh_url(cls, value: str) -> str:
+        """Require an absolute origin URL and remove a single trailing slash.
+
+        An empty value means "not configured" so the rest of the control plane can
+        keep running without Wazuh.
+        """
+
+        value = value.strip().rstrip("/")
+        if not value:
+            return ""
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError(
+                "Wazuh URLs must be absolute http(s) origins, for example "
+                "https://192.168.56.10:55000."
+            )
+        if parsed.path or parsed.query or parsed.fragment:
+            raise ValueError(
+                "Wazuh URLs must not include a path, query string or fragment."
+            )
+        return value
+
+    @field_validator("wazuh_indexer_alerts_index")
+    @classmethod
+    def validate_wazuh_alerts_index(cls, value: str) -> str:
+        value = value.strip()
+        if not WAZUH_INDEX_PATTERN.fullmatch(value):
+            raise ValueError(
+                "WAZUH_INDEXER_ALERTS_INDEX must be a restricted Wazuh alert index "
+                "pattern such as 'wazuh-alerts-*'."
+            )
+        return value
+
+    @field_validator("wazuh_ca_bundle")
+    @classmethod
+    def validate_wazuh_ca_bundle(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        path = Path(value).expanduser()
+        if not path.is_file():
+            raise ValueError("WAZUH_CA_BUNDLE must point to an existing CA file.")
+        return str(path)
+
+    @field_validator("wazuh_connect_timeout", "wazuh_read_timeout")
+    @classmethod
+    def validate_wazuh_timeout(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError("Wazuh timeouts must be positive.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_wazuh_credentials(self) -> "Settings":
+        pairs = (
+            (
+                "WAZUH_MANAGER_URL",
+                self.wazuh_manager_url,
+                self.wazuh_manager_username.get_secret_value(),
+                self.wazuh_manager_password.get_secret_value(),
+            ),
+            (
+                "WAZUH_INDEXER_URL",
+                self.wazuh_indexer_url,
+                self.wazuh_indexer_username.get_secret_value(),
+                self.wazuh_indexer_password.get_secret_value(),
+            ),
+        )
+        for label, url, username, password in pairs:
+            if url and (not username or not password):
+                raise ValueError(
+                    f"{label} is set, so its username and password must also be set."
+                )
+        return self
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":
@@ -92,7 +232,25 @@ class Settings(BaseSettings):
             raise ValueError("Wildcard CORS origins are not allowed in production.")
         if "CHANGE_ME" in self.database_url.get_secret_value():
             raise ValueError("The example database password cannot be used in production.")
+        if not self.auth_cookie_secure:
+            raise ValueError("AUTH_COOKIE_SECURE must be enabled in production.")
+        if not self.wazuh_ssl_verify:
+            raise ValueError("WAZUH_SSL_VERIFY must stay enabled in production.")
+        for label, url in (
+            ("WAZUH_MANAGER_URL", self.wazuh_manager_url),
+            ("WAZUH_INDEXER_URL", self.wazuh_indexer_url),
+        ):
+            if url and not url.startswith("https://"):
+                raise ValueError(f"{label} must use HTTPS in production.")
         return self
+
+    @property
+    def wazuh_manager_configured(self) -> bool:
+        return bool(self.wazuh_manager_url)
+
+    @property
+    def wazuh_indexer_configured(self) -> bool:
+        return bool(self.wazuh_indexer_url)
 
 
 @lru_cache

@@ -5,15 +5,28 @@ import { usePathname } from "next/navigation";
 import { ChevronRight, Radio, X } from "lucide-react";
 
 import { BrandMark } from "@/components/brand-mark";
-import { navigationSections } from "@/components/navigation";
+import {
+  canSeeNavigationItem,
+  navigationSections,
+} from "@/components/navigation";
+import type { CurrentUser } from "@/types";
 
 interface SidebarProps {
+  user: CurrentUser;
   open: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ open, onClose }: SidebarProps) {
+export function Sidebar({ user, open, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const visibleSections = navigationSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) =>
+        canSeeNavigationItem(item, user.permissions),
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
 
   return (
     <>
@@ -44,7 +57,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-6">
-          {navigationSections.map((section) => (
+          {visibleSections.map((section) => (
             <div key={section.label}>
               <p className="mb-2 px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-soc-faint">
                 {section.label}
@@ -100,6 +113,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
 
         <div className="shrink-0 border-t border-soc-line/80 p-4">
+          <p className="mb-3 truncate px-1 text-[11px] text-soc-faint">
+            Signed in as{" "}
+            <span className="font-medium text-soc-muted">{user.username}</span>
+          </p>
           <div className="rounded-xl border border-soc-line bg-black/20 p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-xs font-medium text-soc-muted">
@@ -115,7 +132,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             </p>
           </div>
           <p className="mt-3 px-1 font-mono text-[9px] uppercase tracking-[0.16em] text-soc-faint/70">
-            Control plane · v0.1.0
+            Control plane · Phase 3
           </p>
         </div>
       </aside>

@@ -1,0 +1,38 @@
+"""Response action request/response contracts."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field, IPvAnyAddress, model_validator
+
+from app.models.enums import (
+    ResponseActionType,
+    ResponseExecutionMode,
+    ResponseExecutionStatus,
+)
+from app.schemas.base import InputModel, ORMModel
+
+
+class ResponseActionCreate(InputModel):
+    incident_id: UUID
+    action_type: ResponseActionType
+    target_ip: IPvAnyAddress
+    execution_status: ResponseExecutionStatus = ResponseExecutionStatus.PENDING
+    execution_mode: ResponseExecutionMode = ResponseExecutionMode.MANUAL
+    requested_by: UUID | None = None
+    executed_at: AwareDatetime | None = None
+    completed_at: AwareDatetime | None = None
+    result: str | None = None
+    error_message: str | None = None
+    request_id: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_timeline(self) -> "ResponseActionCreate":
+        if self.executed_at and self.completed_at and self.completed_at < self.executed_at:
+            raise ValueError("completed_at cannot be earlier than executed_at.")
+        return self
+
+
+class ResponseActionRead(ResponseActionCreate, ORMModel):
+    id: UUID
+    created_at: datetime

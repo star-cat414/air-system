@@ -6,9 +6,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.exceptions import DatabaseUnavailableError
 from app.db.session import engine
+from app.schemas.database_health import DatabaseHealthResponse
 from app.schemas.health import ComponentHealth, HealthResponse
 
 logger = logging.getLogger("air.health")
@@ -37,6 +40,25 @@ def check_database() -> ComponentHealth:
 
     latency_ms = (time.perf_counter() - started) * 1000
     return ComponentHealth(status="ok", latency_ms=round(latency_ms, 2))
+
+
+def check_database_health(session: Session) -> DatabaseHealthResponse:
+    """Report connectivity and the active database name for the database-health API.
+
+    Only the database name is returned. The connection URL, user and password never leave
+    the server process.
+    """
+
+    try:
+        database_name = session.execute(text("SELECT current_database()")).scalar_one()
+    except (SQLAlchemyError, OSError) as exc:
+        logger.warning(
+            "Database health endpoint probe failed: %s",
+            exc.__class__.__name__,
+        )
+        raise DatabaseUnavailableError() from exc
+
+    return DatabaseHealthResponse(status="connected", database=str(database_name))
 
 
 def build_system_health() -> HealthResponse:

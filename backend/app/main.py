@@ -12,22 +12,39 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.services.wazuh_scheduler import start_scheduler, stop_scheduler
 
 logger = logging.getLogger("air.app")
 
 API_DESCRIPTION = """
 Central control-plane API for the Automated Incident Response System.
 
-**Phase 1 scope:** application foundation, configuration, logging, error handling and
-health checks. Wazuh integration, authentication, firewall actions and automated response
-are intentionally not enabled yet.
+**Phase 4 scope:** the Phase 3 control plane plus read-only Wazuh Manager and Indexer
+integration, normalized alert synchronization into PostgreSQL, and authenticated Wazuh
+monitoring endpoints. Firewall execution and automated response remain intentionally
+disabled.
 """
 
 OPENAPI_TAGS = [
     {
         "name": "system",
         "description": "Control-plane health and system status.",
-    }
+    },
+    {
+        "name": "auth",
+        "description": "Login, current user and password management.",
+    },
+    {
+        "name": "users",
+        "description": "Administrator-only user and role management.",
+    },
+    {
+        "name": "wazuh",
+        "description": (
+            "Authenticated read-only Wazuh Manager and Indexer monitoring, alert search "
+            "and controlled alert synchronization."
+        ),
+    },
 ]
 
 
@@ -40,8 +57,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         settings.app_version,
         settings.environment,
     )
-    yield
-    logger.info("Shutting down %s", settings.app_name)
+    start_scheduler()
+    try:
+        yield
+    finally:
+        await stop_scheduler()
+        logger.info("Shutting down %s", settings.app_name)
 
 
 def create_application() -> FastAPI:
@@ -64,9 +85,16 @@ def create_application() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=False,
+        # Required for the optional HttpOnly cookie flow. Origins remain explicit.
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Accept", "Authorization", "Content-Type", "X-Request-ID"],
+        allow_headers=[
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "X-CSRF-Token",
+            "X-Request-ID",
+        ],
         expose_headers=["X-Request-ID"],
         max_age=600,
     )
@@ -81,6 +109,9 @@ def create_application() -> FastAPI:
             "version": settings.app_version,
             "docs": "/docs",
             "health": f"{settings.api_prefix}/system/health",
+            "database_health": f"{settings.api_prefix}/system/database-health",
+            "login": f"{settings.api_prefix}/auth/login",
+            "current_user": f"{settings.api_prefix}/auth/me",
         }
 
     return application

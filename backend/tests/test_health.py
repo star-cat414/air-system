@@ -40,6 +40,22 @@ def test_cors_allows_configured_origin(client: TestClient) -> None:
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
+def test_database_health_returns_safe_error_when_unavailable(
+    client: TestClient,
+) -> None:
+    response = client.get("/api/system/database-health")
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["error"]["code"] == "database_unavailable"
+    assert payload["error"]["message"] == "Database is unavailable."
+    assert payload["error"]["request_id"]
+    lowered = response.text.lower()
+    assert "psycopg" not in lowered
+    assert "postgresql://" not in lowered
+    assert "password" not in lowered
+
+
 def test_unknown_route_uses_error_envelope(client: TestClient) -> None:
     response = client.get("/api/does-not-exist")
 

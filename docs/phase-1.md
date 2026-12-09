@@ -1,5 +1,10 @@
 # Phase 1 Checklist
 
+> Historical record of Phase 1. Phase 2 supersedes the database step with the
+> `automated_incident_response` database and Alembic migrations; see
+> [`database-setup.md`](database-setup.md) and
+> [`database-architecture.md`](database-architecture.md).
+
 ## Delivered
 
 - [x] Windows environment inspected
@@ -35,7 +40,9 @@ These are later-phase features. Placeholder pages do not claim that functionalit
 
 ## Manual configuration remaining
 
-- Create the `air_system` PostgreSQL database and `air_user` role.
+- Create the `automated_incident_response` PostgreSQL database and `air_user` role
+  (Phase 2 name; Phase 1 examples used `air_system`).
 - Place the real database password in `backend/.env` (ignored by Git).
-- Start both applications and confirm the health endpoint reports the database as connected.
-- Later, add a production secret-management approach and Alembic migrations.
+- Run `alembic upgrade head` and start both applications; confirm the health endpoint reports
+  the database as connected.
+- Later, add a production secret-management approach.

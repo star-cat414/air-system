@@ -26,7 +26,11 @@ export function buildApiUrl(path: string): string {
  * Server-side REST client. Infrastructure credentials stay in FastAPI; this
  * client only knows the control-plane base URL.
  */
-export async function fetchFromApi<T>(path: string, init?: RequestInit): Promise<T> {
+export async function fetchFromApi<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   let response: Response;
 
   try {
@@ -37,7 +41,7 @@ export async function fetchFromApi<T>(path: string, init?: RequestInit): Promise
         Accept: "application/json",
         ...init?.headers,
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new ApiError("The control-plane API could not be reached.");

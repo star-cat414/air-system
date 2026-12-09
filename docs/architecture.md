@@ -1,16 +1,22 @@
 # Architecture
 
-## Scope of Phase 1
+## Scope delivered so far
 
-Phase 1 establishes the Windows-hosted SOC control plane:
+Phase 1 established the Windows-hosted SOC control plane:
 
 - A FastAPI application with configuration, logging, error handling and a health endpoint.
 - A Next.js dashboard foundation that talks to FastAPI over REST.
 - PostgreSQL connection configuration using SQLAlchemy 2.x.
 - Documentation and repository rules for later phases.
 
+Phase 2 adds the persistent PostgreSQL security schema:
+
+- SQLAlchemy 2.x models and Pydantic v2 contracts for users, roles, alerts, incidents,
+  blocked IPs, response actions, policies, audit logs and system status.
+- Versioned Alembic migrations and a dedicated database-health endpoint.
+
 No Wazuh integration, authentication, SSH execution, firewall mutation or automated response
-is present in Phase 1.
+is present yet.
 
 ## Logical architecture
 
@@ -25,9 +31,9 @@ is present in Phase 1.
 │     ▼                                                                    │
 │  FastAPI (/api) ────────────────► PostgreSQL 18                          │
 │     │                                                                    │
-│     ├── (Phase 2+) Wazuh Server API :55000                               │
-│     ├── (Phase 2+) Wazuh Indexer API :9200                               │
-│     └── (Phase 3+) restricted SSH firewall helper                        │
+│     ├── (later phase) Wazuh Server API :55000                            │
+│     ├── (later phase) Wazuh Indexer API :9200                            │
+│     └── (later phase) restricted SSH firewall helper                     │
 │                                                                          │
 └──────────────────────────────────────────────────────────────────────────┘
                               │ restricted network
@@ -72,7 +78,9 @@ belong behind typed clients in `app/integrations/` and service functions.
 ## API conventions
 
 - Base prefix: `/api`
-- Current endpoint: `GET /api/system/health`
+- Current endpoints:
+  - `GET /api/system/health`
+  - `GET /api/system/database-health`
 - Documentation: `/docs` (Swagger UI) and `/redoc`
 - Errors use a consistent envelope:
 
@@ -95,13 +103,22 @@ Every response carries `X-Request-ID`; clients may supply one for correlation.
 the API process is available. The `status` field is `degraded` when PostgreSQL cannot be
 reached. Component details never include credentials or raw database errors.
 
-A separate readiness endpoint and dependency-specific health checks can be added when the
-integration phases introduce those dependencies.
+`GET /api/system/database-health` is a focused dependency check. It returns HTTP 200 with
+`{"status": "connected", "database": "<name>"}` when PostgreSQL answers
+`SELECT current_database()`. When it does not, the endpoint returns HTTP 503 with the shared
+error envelope and the code `database_unavailable`; connection strings, users, SQL and driver
+exceptions remain server-side.
+
+Other dependency-specific health checks can be added when the integration phases introduce
+Wazuh or the restricted firewall helper.
 
 ## Data and security direction
 
-- Use SQLAlchemy 2.x sessions with `pool_pre_ping` and bounded connection pools.
-- Use Alembic for schema migrations before models are introduced.
+- Use SQLAlchemy 2.x sessions with `pool_pre_ping`, bounded connection pools and UTC sessions.
+- Apply schema changes with Alembic; do not use `Base.metadata.create_all()` as the migration
+  strategy.
+- Preserve audit and response history with `SET NULL`/`RESTRICT` foreign keys rather than
+  cascading deletion.
 - Keep database, Wazuh and SSH credentials server-side only.
 - Use allow-listed CORS origins.
 - Enforce authentication before exposing operational endpoints in a later phase.

@@ -44,26 +44,26 @@ const readiness = [
   },
   {
     label: "Wazuh Manager / Indexer",
-    detail: "Alert and index APIs",
-    state: "Phase 2",
-    tone: "pending",
+    detail: "Backend-mediated monitoring APIs",
+    state: "Phase 4",
+    tone: "ready",
   },
   {
     label: "Suricata + Nginx telemetry",
     detail: "Already forwarding to Wazuh",
-    state: "Phase 2",
+    state: "Monitoring",
     tone: "pending",
   },
   {
     label: "Restricted firewall helper",
     detail: "Allow-listed SSH operations",
-    state: "Phase 3",
+    state: "Planned",
     tone: "pending",
   },
   {
     label: "Automated response engine",
     detail: "Policy-driven containment",
-    state: "Phase 4",
+    state: "Planned",
     tone: "pending",
   },
 ] as const;
@@ -95,8 +95,8 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow="Operations"
         title="Security operations overview"
-        description="Control-plane readiness for the Automated Incident Response System. Live security telemetry begins when the Wazuh integration phase is implemented."
-        badge="Phase 1 foundation"
+        description="Control-plane readiness for the Automated Incident Response System. Wazuh monitoring is available through FastAPI when backend credentials are configured."
+        badge="Phase 4 · Wazuh monitoring"
         action={
           <Link
             href="/system-health"
@@ -117,16 +117,16 @@ export default function OverviewPage() {
           />
           <div>
             <p className="text-xs font-medium text-soc-text">
-              Phase 1 establishes the application foundation only.
+              Phase 4 adds read-only Wazuh monitoring and alert synchronization.
             </p>
             <p className="mt-0.5 text-[11px] leading-5 text-soc-muted">
-              Wazuh integration, authentication, firewall actions and automated
-              response are intentionally disabled.
+              Authentication and RBAC protect every Wazuh endpoint. Firewall
+              actions and automated response remain intentionally disabled.
             </p>
           </div>
         </div>
         <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.13em] text-soc-accent/80">
-          No live telemetry
+          Read-only integration
         </span>
       </div>
 

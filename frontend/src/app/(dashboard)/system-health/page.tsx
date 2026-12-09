@@ -26,20 +26,20 @@ export const metadata: Metadata = {
 const integrationStates = [
   {
     name: "Wazuh Manager API",
-    detail: "Port 55000 · alerts, agents and active response",
-    phase: "Phase 2",
+    detail: "Port 55000 · status, agents and manager info",
+    phase: "Phase 4",
     icon: Server,
   },
   {
     name: "Wazuh Indexer API",
-    detail: "Port 9200 · indexed security events",
-    phase: "Phase 2",
+    detail: "Port 9200 · alert search and synchronization",
+    phase: "Phase 4",
     icon: Database,
   },
   {
     name: "Restricted SSH firewall helper",
     detail: "Ubuntu Server · allow-listed UFW operations",
-    phase: "Phase 3",
+    phase: "Planned",
     icon: TerminalSquare,
   },
 ] as const;
@@ -52,7 +52,7 @@ export default function SystemHealthPage() {
       <PageHeader
         eyebrow="Platform"
         title="System health"
-        description="Control-plane liveness, database connectivity and integration readiness. External services are not probed in Phase 1."
+        description="Control-plane liveness, database connectivity and integration readiness. Wazuh connectivity is probed by FastAPI and reported on the Wazuh page."
         badge="Live health probe"
       />
 
@@ -72,8 +72,8 @@ export default function SystemHealthPage() {
                 Integration readiness
               </h3>
             </div>
-            <span className="rounded-full border border-soc-amber/20 bg-soc-amber/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-amber">
-              Not connected
+            <span className="rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-accent">
+              Backend-probed
             </span>
           </div>
 
@@ -105,8 +105,8 @@ export default function SystemHealthPage() {
           </ul>
 
           <p className="mt-4 border-t border-soc-line/70 pt-3.5 text-[11px] leading-5 text-soc-faint">
-            Readiness reflects implementation state, not network reachability.
-            Dependency probes will be added with each integration.
+            Readiness reflects implementation state. Wazuh reachability is checked live
+            by FastAPI on the Wazuh page; other integrations are added with their phase.
           </p>
         </section>
 
@@ -225,8 +225,9 @@ export default function SystemHealthPage() {
             </p>
             <p className="mt-0.5 text-[11px] leading-5 text-soc-muted">
               A local PostgreSQL 18 instance is running. Create the
-              least-privilege `air_system` database and set `DATABASE_URL` in the
-              backend `.env` to complete connectivity.
+              least-privilege `automated_incident_response` database, set
+              `DATABASE_URL` in the backend `.env`, then run
+              `alembic upgrade head`.
             </p>
           </div>
         </div>
