@@ -4,18 +4,19 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 9 status:** Phases 3–8 plus the automated incident response engine — Phase 7 policy
-> decisions applied under explicit response modes (`dry_run` by default, `approval_required`, or
-> administrator-enabled `auto_block`), execution only through the verified Phase 8 SSH/helper
-> path with every gate passing, temporary blocks with automatic verified expiration/unblock,
-> complete response/audit history, and `/api/response/*` management endpoints. AUTO_BLOCK is
-> never enabled automatically and every safety failure fails closed.
+> **Phase 10 status:** Phases 3–9 plus a modern colorful SOC dashboard — midnight-navy design
+> system with dark/light themes, collapsible sidebar, global search, notification panel and
+> profile menu, Recharts-powered Overview/Reports over a new read-only
+> `GET /api/dashboard/overview` aggregate, dedicated Response Center and Response History
+> pages, a real Audit Logs page (`GET /api/audit-logs`), honest System Health probes, and
+> restyled Alerts/Incidents/Firewall/Policies pages. All data is real API data; nothing is
+> fabricated and the browser still only ever talks to FastAPI.
 >
-> Phase 9 is verified by automated tests with mocked firewall integrations (no real UFW change)
-> and a live dry-run-mode check. See [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md),
-> [`docs/response-policy-guide.md`](docs/response-policy-guide.md) and
-> [`docs/phase-9-verification-report.md`](docs/phase-9-verification-report.md);
-> [`docs/ubuntu-firewall-integration.md`](docs/ubuntu-firewall-integration.md) for the SSH/helper layer.
+> Phase 10 is verified by backend tests for the new aggregate/audit endpoints, frontend
+> lint/typecheck/build, and a live page-render smoke test. See
+> [`docs/frontend-guide.md`](docs/frontend-guide.md) and
+> [`docs/phase-10-verification-report.md`](docs/phase-10-verification-report.md);
+> [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) for response modes.
 
 ## Stack
 
@@ -109,7 +110,9 @@ automated-incident-response/
 │   ├── response-policy-guide.md
 │   ├── api-documentation.md
 │   ├── testing-plan.md
-│   └── phase-9-verification-report.md
+│   ├── phase-9-verification-report.md
+│   ├── frontend-guide.md
+│   └── phase-10-verification-report.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -324,7 +327,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–9 scope
+## Phase 3–10 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -389,7 +392,18 @@ status/config/actions/expiring-blocks endpoints, and complete audit history. See
 [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
 [`docs/response-policy-guide.md`](docs/response-policy-guide.md).
 
-Not delivered: automated incident creation/correlation, report generation and Docker. Phase 5
+Phase 10 delivered: the modern colorful SOC dashboard — token-based dark/light design system
+(midnight navy, blue/violet/cyan gradients), collapsible sidebar + mobile drawer, header global
+search/notifications/theme/profile menu, Recharts Overview (range-filtered time series,
+severity/category/incident/response charts) and Reports (CSV export from live data, print/PDF),
+Response Center with mode banner + admin mode controls and pending approvals, Response History
+with result filters, a real Audit Logs page, honest System Health service probes, Settings with
+profile/theme/notification preferences, an alerts category filter and detail drawer — backed by
+two additive read-only endpoints (`GET /api/dashboard/overview`, `GET /api/audit-logs`). No
+mock/demo data is used anywhere. See `docs/frontend-guide.md`.
+
+Not delivered: automated incident creation/correlation, backend PDF generation (browser print
+instead) and Docker. Phase 5
 adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
 columns on `alerts`; Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle
 status constraint and the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508`
@@ -436,4 +450,6 @@ executing/unblock-pending statuses). No existing alert rows are modified or dele
 - [API documentation](docs/api-documentation.md)
 - [Testing plan](docs/testing-plan.md)
 - [Phase 9 verification report](docs/phase-9-verification-report.md)
+- [Frontend guide](docs/frontend-guide.md)
+- [Phase 10 verification report](docs/phase-10-verification-report.md)
 - [Agent/coding rules](AGENTS.md)

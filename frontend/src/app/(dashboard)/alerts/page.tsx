@@ -32,10 +32,10 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 20;
 
 const severityStyles: Record<WazuhSeverity, string> = {
-  critical: "border-soc-red/30 bg-soc-red/10 text-soc-red",
-  high: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
-  medium: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
-  low: "border-soc-line-strong bg-black/20 text-soc-muted",
+  critical: "border-red-400/30 bg-red-500/10 text-red-400",
+  high: "border-orange-400/30 bg-orange-500/10 text-orange-300",
+  medium: "border-yellow-400/30 bg-yellow-400/10 text-yellow-300",
+  low: "border-blue-400/30 bg-blue-500/10 text-blue-300",
 };
 
 function single(params: SearchParams, key: string): string | undefined {
@@ -99,6 +99,7 @@ const QUERY_KEYS = [
   "protocol",
   "status",
   "source_type",
+  "category",
   "alert",
   "page",
 ] as const;
@@ -169,22 +170,31 @@ function AlertDetailPanel({
   }
 
   return (
-    <section className="soc-panel mt-5 overflow-hidden" aria-labelledby="alert-detail-title">
-      <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
-        <Radar className="size-4 text-soc-accent" aria-hidden="true" />
-        <h3 id="alert-detail-title" className="text-sm font-semibold text-soc-text">
-          Alert detail
-        </h3>
-        <Link
-          href={closeHref}
-          className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint hover:text-soc-text"
-        >
-          Close
-        </Link>
-      </div>
-      <div className="px-4 py-3">
-        <p className="text-sm font-medium text-soc-text">{detail.rule_description}</p>
-        <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+    <>
+      <Link
+        href={closeHref}
+        aria-label="Close alert detail"
+        className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+      />
+      <aside
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col overflow-y-auto border-l border-soc-line-strong bg-soc-panel shadow-2xl"
+        aria-labelledby="alert-detail-title"
+      >
+        <div className="sticky top-0 flex items-center gap-2 border-b border-soc-line bg-soc-panel/95 px-4 py-3 backdrop-blur">
+          <Radar className="size-4 text-soc-accent" aria-hidden="true" />
+          <h3 id="alert-detail-title" className="text-sm font-semibold text-soc-text">
+            Alert detail
+          </h3>
+          <Link
+            href={closeHref}
+            className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint hover:text-soc-text"
+          >
+            Close ✕
+          </Link>
+        </div>
+        <div className="px-4 py-4">
+          <p className="text-sm font-medium text-soc-text">{detail.rule_description}</p>
+          <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {fields.map(([label, value]) => (
             <div key={label}>
               <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
@@ -200,8 +210,9 @@ function AlertDetailPanel({
         <pre className="mt-2 max-h-96 overflow-auto rounded-lg border border-soc-line bg-black/30 p-3 text-[10px] leading-5 text-soc-muted">
           {JSON.stringify(detail.raw_alert, null, 2)}
         </pre>
-      </div>
-    </section>
+        </div>
+      </aside>
+    </>
   );
 }
 
@@ -226,6 +237,7 @@ async function AlertsDashboard({
     protocol: single(params, "protocol"),
     status: single(params, "status"),
     source_type: single(params, "source_type"),
+    category: single(params, "category"),
     page,
     page_size: PAGE_SIZE,
     sort_by: "alert_timestamp",
@@ -390,6 +402,18 @@ async function AlertsDashboard({
               <option value="nginx">Nginx</option>
               <option value="wazuh">Wazuh</option>
               <option value="unknown">Unknown</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="category" className={labelClass}>Category</label>
+            <select id="category" name="category" defaultValue={single(params, "category") ?? ""} className={inputClass}>
+              <option value="">All categories</option>
+              <option value="suricata">Suricata</option>
+              <option value="nginx">Nginx / Web</option>
+              <option value="authentication">Authentication</option>
+              <option value="brute">Brute force</option>
+              <option value="scan">Port scanning</option>
+              <option value="malware">Malware</option>
             </select>
           </div>
           <div>

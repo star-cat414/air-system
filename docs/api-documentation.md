@@ -13,6 +13,8 @@ Interactive OpenAPI: `GET /openapi.json`, Swagger UI at `/docs`.
 |---|---|---|
 | `GET /system/health` | public | API + database component health |
 | `GET /system/database-health` | public | `connected` + database name only |
+| `GET /dashboard/overview?range_hours=24\|168\|720` | `alerts:read` | Aggregated SOC statistics: alert totals/trend, severity distribution, time series, attack categories, incident status counts, blocked IPs, response activity (Phase 10) |
+| `GET /audit-logs` | `audit:read` | Audit history: `search`, `action`, `resource_type`, `user_id`, time range, pagination (Phase 10) |
 
 ## Authentication & users
 | Endpoint | Auth | Description |
@@ -34,7 +36,7 @@ Interactive OpenAPI: `GET /openapi.json`, Swagger UI at `/docs`.
 ## Stored alerts & ingestion (Phase 5)
 | Endpoint | Auth | Description |
 |---|---|---|
-| `GET /alerts` | `alerts:read` | Stored alerts: filters, pagination, `severity_counts` |
+| `GET /alerts` | `alerts:read` | Stored alerts: filters incl. `category`, pagination, `severity_counts` |
 | `GET /alerts/{id}` | `alerts:read` | Stored alert by UUID/Wazuh ID incl. `raw_alert` |
 | `POST /alerts/ingest` | `wazuh:sync` | Manual ingestion from Indexer |
 | `GET /alerts/ingestion/status` | `alerts:read` | Latest persisted ingestion run |

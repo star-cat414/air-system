@@ -144,3 +144,14 @@ Phase 5 ingestion ──► Phase 7 policy evaluation (dry-run decisions, explai
   expirations and unblocks only project-managed rules with verification,
   retaining records on failure for retry. See
   `docs/automated-response-workflow.md` and `docs/phase-9-verification-report.md`.
+
+## SOC dashboard (Phase 10)
+
+The Next.js console is a presentation layer only: server components read
+through typed FastAPI services, mutations go through CSRF-protected BFF
+routes, and the browser never holds infrastructure credentials. Dashboard
+aggregates come from the read-only `GET /api/dashboard/overview` endpoint
+and audit history from `GET /api/audit-logs`; charts (Recharts) render only
+real API data. The design system is token-based (`src/app/globals.css`)
+with dark/light themes, a collapsible sidebar, global search, notification
+panel and profile menu. See `docs/frontend-guide.md`.

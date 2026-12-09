@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.routes import (
     alerts,
     auth,
+    dashboard,
     firewall,
     incidents,
     integrations,
@@ -24,3 +25,4 @@ api_router.include_router(incidents.router)
 api_router.include_router(policies.router)
 api_router.include_router(firewall.router)
 api_router.include_router(response.router)
+api_router.include_router(dashboard.router)

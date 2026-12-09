@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 
-export function BrandMark() {
+export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/overview"
@@ -12,14 +12,16 @@ export function BrandMark() {
         <ShieldCheck className="size-5" strokeWidth={1.8} aria-hidden="true" />
         <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full border border-soc-bg bg-soc-green" />
       </span>
-      <span className="min-w-0">
-        <span className="block text-[15px] font-semibold tracking-[0.18em] text-soc-text">
-          AIR<span className="text-soc-accent">/</span>SOC
+      {!compact ? (
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold tracking-[0.18em] text-soc-text">
+            AIR<span className="text-soc-accent">/</span>SOC
+          </span>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-[0.15em] text-soc-faint">
+            Incident Response
+          </span>
         </span>
-        <span className="block truncate text-[10px] font-medium uppercase tracking-[0.15em] text-soc-faint">
-          Incident Response
-        </span>
-      </span>
+      ) : null}
     </Link>
   );
 }

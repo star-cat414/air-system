@@ -1,11 +1,35 @@
 import { Suspense, type ReactNode } from "react";
 
 import { DashboardShell } from "@/components/dashboard-shell";
+import type { HeaderNotifications } from "@/components/header";
 import { requireUser } from "@/lib/auth";
+import { getResponseStatus, listResponseActions } from "@/services/dashboard";
+
+async function buildNotifications(): Promise<HeaderNotifications> {
+  const [status, recent] = await Promise.all([
+    getResponseStatus(),
+    listResponseActions({ page: 1, page_size: 5 }),
+  ]);
+  return {
+    pendingApprovals: status?.pending_approvals ?? 0,
+    expiringSoon: status?.expiring_soon ?? 0,
+    recent: (recent?.items ?? []).map((action) => ({
+      id: action.id,
+      label: `${action.decision_type ?? action.action_type} · ${action.target_ip ?? "no target"} · ${action.execution_status}`,
+      meta: String(action.created_at).replace("T", " ").slice(0, 16),
+      href: "/response-history",
+    })),
+  };
+}
 
 async function AuthenticatedShell({ children }: Readonly<{ children: ReactNode }>) {
   const user = await requireUser();
-  return <DashboardShell user={user}>{children}</DashboardShell>;
+  const notifications = await buildNotifications().catch(() => undefined);
+  return (
+    <DashboardShell user={user} notifications={notifications}>
+      {children}
+    </DashboardShell>
+  );
 }
 
 function SessionFallback() {

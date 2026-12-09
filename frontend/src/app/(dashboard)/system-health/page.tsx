@@ -2,239 +2,318 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
   Activity,
-  ArrowUpRight,
   Cable,
   Database,
   KeyRound,
   Network,
   Server,
   ShieldCheck,
-  TerminalSquare,
 } from "lucide-react";
 
-import {
-  BackendHealthPanel,
-  BackendHealthSkeleton,
-} from "@/components/backend-health-panel";
 import { PageHeader } from "@/components/page-header";
 import { getApiBaseUrl } from "@/lib/api";
+import { requirePermission } from "@/lib/auth";
+import { getFirewallHealth } from "@/services/firewall";
+import { getSystemHealth } from "@/services/system";
+import { getWazuhHealth } from "@/services/wazuh";
 
 export const metadata: Metadata = {
   title: "System Health",
 };
 
-const integrationStates = [
-  {
-    name: "Wazuh Manager API",
-    detail: "Port 55000 · status, agents and manager info",
-    phase: "Phase 4",
-    icon: Server,
-  },
-  {
-    name: "Wazuh Indexer API",
-    detail: "Port 9200 · alert search and synchronization",
-    phase: "Phase 4",
-    icon: Database,
-  },
-  {
-    name: "Restricted SSH firewall helper",
-    detail: "Ubuntu Server · allow-listed UFW operations",
-    phase: "Planned",
-    icon: TerminalSquare,
-  },
-] as const;
+type ServiceState = "online" | "offline" | "warning" | "unknown";
 
-export default function SystemHealthPage() {
-  const apiBaseUrl = getApiBaseUrl();
+const STATE_STYLES: Record<ServiceState, string> = {
+  online: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
+  offline: "border-red-400/30 bg-red-500/10 text-red-300",
+  warning: "border-amber-400/30 bg-amber-400/10 text-amber-300",
+  unknown: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+};
+
+function StatePill({ state }: { state: ServiceState }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${STATE_STYLES[state]}`}>
+      <span className={`size-1.5 rounded-full ${state === "online" ? "status-pulse bg-emerald-400" : state === "offline" ? "bg-red-400" : state === "warning" ? "bg-amber-400" : "bg-slate-400"}`} />
+      {state}
+    </span>
+  );
+}
+
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZone: "UTC",
+      }).format(date);
+}
+
+function formatUptime(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m ${seconds % 60}s`;
+}
+
+interface ServiceRow {
+  name: string;
+  detail: string;
+  state: ServiceState;
+  checkedAt?: string | null;
+  icon: typeof Server;
+}
+
+async function SystemHealthDashboard() {
+  const [system, wazuh, firewall] = await Promise.all([
+    getSystemHealth(),
+    getWazuhHealth(),
+    getFirewallHealth(),
+  ]);
+
+  const databaseComponent = system?.components.database;
+  const apiState: ServiceState = system ? (system.status === "ok" ? "online" : "warning") : "offline";
+  const databaseState: ServiceState = !databaseComponent
+    ? "unknown"
+    : databaseComponent.status === "ok"
+      ? "online"
+      : "offline";
+
+  const managerState: ServiceState = !wazuh
+    ? "unknown"
+    : wazuh.manager.reachable
+      ? "online"
+      : wazuh.manager.configured
+        ? "offline"
+        : "unknown";
+  const indexerState: ServiceState = !wazuh
+    ? "unknown"
+    : wazuh.indexer.reachable && !wazuh.indexer.error_category
+      ? "online"
+      : wazuh.indexer.configured
+        ? "warning"
+        : "unknown";
+  const sshState: ServiceState = !firewall
+    ? "unknown"
+    : firewall.reachable
+      ? "online"
+      : firewall.enabled
+        ? "offline"
+        : "unknown";
+  const ufwState: ServiceState = firewall?.ufw_active === true
+    ? "online"
+    : firewall?.ufw_active === false
+      ? "warning"
+      : "unknown";
+
+  const services: ServiceRow[] = [
+    {
+      name: "FastAPI control plane",
+      detail: system ? `${system.service} v${system.version} · uptime ${formatUptime(system.uptime_seconds)}` : "API unreachable",
+      state: apiState,
+      checkedAt: system?.timestamp,
+      icon: Activity,
+    },
+    {
+      name: "PostgreSQL database",
+      detail: databaseComponent?.detail ?? "Database probe unavailable",
+      state: databaseState,
+      checkedAt: system?.timestamp,
+      icon: Database,
+    },
+    {
+      name: "Wazuh Manager (55000)",
+      detail: wazuh?.manager.version
+        ? `Version ${wazuh.manager.version}${wazuh.manager.latency_ms != null ? ` · ${wazuh.manager.latency_ms} ms` : ""}`
+        : (wazuh?.manager.detail ?? "Not probed"),
+      state: managerState,
+      checkedAt: wazuh?.timestamp,
+      icon: Server,
+    },
+    {
+      name: "Wazuh Indexer (9200)",
+      detail: wazuh?.indexer.version
+        ? `Version ${wazuh.indexer.version} · alerts index ${wazuh.alerts_index}`
+        : (wazuh?.indexer.detail ?? "Not probed"),
+      state: indexerState,
+      checkedAt: wazuh?.timestamp,
+      icon: Server,
+    },
+    {
+      name: "Suricata IDS",
+      detail: "No direct probe endpoint — telemetry arrives via Wazuh Indexer alerts",
+      state: "unknown",
+      icon: ShieldCheck,
+    },
+    {
+      name: "Nginx",
+      detail: "No direct probe endpoint — web alerts arrive via Wazuh decoders",
+      state: "unknown",
+      icon: Network,
+    },
+    {
+      name: "Ubuntu SSH (firewall user)",
+      detail: firewall
+        ? firewall.reachable
+          ? "Key-verified SSH reachable"
+          : (firewall.detail ?? firewall.error_category ?? "Unreachable")
+        : "Firewall health unavailable",
+      state: sshState,
+      checkedAt: firewall?.checked_at,
+      icon: KeyRound,
+    },
+    {
+      name: "UFW firewall",
+      detail: firewall
+        ? firewall.ufw_active === null
+          ? "Status unknown"
+          : firewall.ufw_active
+            ? "UFW active via restricted helper"
+            : "UFW reported inactive"
+        : "Firewall health unavailable",
+      state: ufwState,
+      checkedAt: firewall?.checked_at,
+      icon: ShieldCheck,
+    },
+  ];
+
+  const ubuntuMetrics: Array<[string, string]> = [
+    ["CPU usage", "Unknown — not exposed by the restricted helper"],
+    ["Memory usage", "Unknown — not exposed by the restricted helper"],
+    ["Disk usage", "Unknown — not exposed by the restricted helper"],
+    ["Uptime", "Unknown — not exposed by the restricted helper"],
+    ["Network status", firewall?.reachable ? "SSH reachable" : "Unknown / unreachable"],
+    ["Last checked", formatTimestamp(firewall?.checked_at)],
+  ];
 
   return (
     <>
-      <PageHeader
-        eyebrow="Platform"
-        title="System health"
-        description="Control-plane liveness, database connectivity and integration readiness. Wazuh connectivity is probed by FastAPI and reported on the Wazuh page."
-        badge="Live health probe"
-      />
-
-      <Suspense fallback={<BackendHealthSkeleton />}>
-        <BackendHealthPanel />
-      </Suspense>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <section className="soc-panel p-5 sm:p-6" aria-labelledby="integrations-title">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+        <section className="soc-panel p-5 sm:p-6" aria-labelledby="services-title">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="soc-kicker">External systems</p>
-              <h3
-                id="integrations-title"
-                className="mt-1.5 text-base font-semibold text-soc-text"
-              >
-                Integration readiness
+              <p className="soc-kicker">Live probes</p>
+              <h3 id="services-title" className="mt-1.5 text-base font-semibold text-soc-text">
+                Security services
               </h3>
             </div>
             <span className="rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-accent">
               Backend-probed
             </span>
           </div>
-
           <ul className="mt-4 space-y-2.5">
-            {integrationStates.map((integration) => {
-              const Icon = integration.icon;
+            {services.map((service) => {
+              const Icon = service.icon;
               return (
                 <li
-                  key={integration.name}
+                  key={service.name}
                   className="flex items-center gap-3 rounded-xl border border-soc-line/80 bg-black/15 p-3.5"
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-soc-panel text-soc-faint">
                     <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-soc-text">
-                      {integration.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[10px] text-soc-faint">
-                      {integration.detail}
-                    </p>
+                    <p className="text-xs font-medium text-soc-text">{service.name}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-soc-faint">{service.detail}</p>
                   </div>
-                  <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-faint">
-                    {integration.phase}
+                  <span className="hidden font-mono text-[9px] text-soc-faint sm:block">
+                    {service.checkedAt ? formatTimestamp(service.checkedAt) : "—"}
                   </span>
+                  <StatePill state={service.state} />
                 </li>
               );
             })}
           </ul>
-
-          <p className="mt-4 border-t border-soc-line/70 pt-3.5 text-[11px] leading-5 text-soc-faint">
-            Readiness reflects implementation state. Wazuh reachability is checked live
-            by FastAPI on the Wazuh page; other integrations are added with their phase.
-          </p>
         </section>
 
-        <section className="soc-panel p-5 sm:p-6" aria-labelledby="endpoints-title">
-          <p className="soc-kicker">API surface</p>
-          <h3
-            id="endpoints-title"
-            className="mt-1.5 text-base font-semibold text-soc-text"
-          >
-            Control-plane endpoints
-          </h3>
-
-          <dl className="mt-4 space-y-3">
-            <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
-              <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-                Health
-              </dt>
-              <dd className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-soc-text">
-                <span className="rounded border border-soc-green/20 bg-soc-green/10 px-1.5 py-0.5 text-[9px] text-soc-green">
-                  GET
-                </span>
-                /api/system/health
-              </dd>
-            </div>
-            <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
-              <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-                Swagger UI
-              </dt>
-              <dd className="mt-1.5 flex items-center justify-between gap-3">
-                <span className="font-mono text-[11px] text-soc-text">/docs</span>
-                <a
-                  href={`${apiBaseUrl}/docs`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] text-soc-accent transition hover:text-soc-accent/80"
-                >
-                  Open
-                  <ArrowUpRight className="size-3" aria-hidden="true" />
-                </a>
-              </dd>
-            </div>
-            <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
-              <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-                API base
-              </dt>
-              <dd className="mt-1.5 truncate font-mono text-[11px] text-soc-muted">
-                {apiBaseUrl}/api
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-soc-accent/15 bg-soc-accent/[0.04] p-3">
-            <Cable
-              className="mt-0.5 size-3.5 shrink-0 text-soc-accent"
-              aria-hidden="true"
-            />
-            <p className="text-[10px] leading-5 text-soc-muted">
-              The Next.js server reads the health endpoint. Wazuh, SSH and
-              database credentials stay in FastAPI environment variables.
+        <div className="space-y-5">
+          <section className="soc-panel p-5" aria-labelledby="ubuntu-host-title">
+            <p className="soc-kicker">Ubuntu host</p>
+            <h3 id="ubuntu-host-title" className="mt-1.5 text-base font-semibold text-soc-text">
+              Host metrics
+            </h3>
+            <dl className="mt-4 space-y-2.5">
+              {ubuntuMetrics.map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3 rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5">
+                  <dt className="text-xs text-soc-muted">{label}</dt>
+                  <dd className="text-right font-mono text-[10px] text-soc-text">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-[11px] leading-5 text-soc-faint">
+              The restricted helper intentionally exposes only firewall status. CPU/memory/disk
+              metrics would require a separate read-only host probe — not fabricated here.
             </p>
-          </div>
-        </section>
-      </div>
+          </section>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <section className="soc-panel p-5">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-soc-green/20 bg-soc-green/10 text-soc-green">
-            <Activity className="size-4" aria-hidden="true" />
-          </span>
-          <h3 className="mt-4 text-sm font-semibold text-soc-text">
-            Centralized logging
-          </h3>
-          <p className="mt-2 text-[11px] leading-5 text-soc-muted">
-            Structured application, request and error logs include correlation
-            IDs. Secrets are excluded from log output.
-          </p>
-        </section>
-
-        <section className="soc-panel p-5">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-soc-accent/20 bg-soc-accent/10 text-soc-accent">
-            <KeyRound className="size-4" aria-hidden="true" />
-          </span>
-          <h3 className="mt-4 text-sm font-semibold text-soc-text">
-            Secret isolation
-          </h3>
-          <p className="mt-2 text-[11px] leading-5 text-soc-muted">
-            Backend settings use secret-aware types. Only allowed CORS origins
-            can call the API, and no infrastructure credentials are bundled into
-            the frontend.
-          </p>
-        </section>
-
-        <section className="soc-panel p-5">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-soc-violet/20 bg-soc-violet/10 text-soc-violet">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-          </span>
-          <h3 className="mt-4 text-sm font-semibold text-soc-text">
-            Controlled scope
-          </h3>
-          <p className="mt-2 text-[11px] leading-5 text-soc-muted">
-            No firewall command execution, authentication bypass, or automated
-            response is present. Those features require separate design and
-            approval.
-          </p>
-        </section>
-      </div>
-
-      <section className="soc-panel mt-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-black/20 text-soc-muted">
-            <Network className="size-4" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-xs font-medium text-soc-text">
-              PostgreSQL setup pending
-            </p>
-            <p className="mt-0.5 text-[11px] leading-5 text-soc-muted">
-              A local PostgreSQL 18 instance is running. Create the
-              least-privilege `automated_incident_response` database, set
-              `DATABASE_URL` in the backend `.env`, then run
-              `alembic upgrade head`.
-            </p>
-          </div>
+          <section className="soc-panel p-5" aria-labelledby="api-surface-title">
+            <p className="soc-kicker">API surface</p>
+            <h3 id="api-surface-title" className="mt-1.5 text-base font-semibold text-soc-text">
+              Control-plane endpoints
+            </h3>
+            <dl className="mt-4 space-y-3">
+              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">Health</dt>
+                <dd className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-soc-text">
+                  <span className="rounded border border-soc-green/20 bg-soc-green/10 px-1.5 py-0.5 text-[9px] text-soc-green">GET</span>
+                  /api/system/health
+                </dd>
+              </div>
+              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">Swagger UI</dt>
+                <dd className="mt-1.5 flex items-center justify-between gap-3">
+                  <span className="font-mono text-[11px] text-soc-text">/docs</span>
+                  <a href={`${getApiBaseUrl()}/docs`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] text-soc-accent">
+                    Open
+                  </a>
+                </dd>
+              </div>
+              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+                <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">API base</dt>
+                <dd className="mt-1.5 truncate font-mono text-[11px] text-soc-muted">{getApiBaseUrl()}/api</dd>
+              </div>
+            </dl>
+            <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-soc-accent/15 bg-soc-accent/[0.04] p-3">
+              <Cable className="mt-0.5 size-3.5 shrink-0 text-soc-accent" aria-hidden="true" />
+              <p className="text-[10px] leading-5 text-soc-muted">
+                The Next.js server reads health endpoints. Wazuh, SSH and database credentials
+                stay in FastAPI environment variables.
+              </p>
+            </div>
+          </section>
         </div>
-        <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-amber">
-          Manual step
-        </span>
-      </section>
+      </div>
+    </>
+  );
+}
+
+export default async function SystemHealthPage() {
+  await requirePermission("system:health");
+  return (
+    <>
+      <PageHeader
+        eyebrow="Platform"
+        title="System health"
+        description="Live status for the control plane, database, Wazuh services, SSH and UFW — probed by FastAPI at request time."
+        badge="Live health probe"
+      />
+      <Suspense
+        fallback={
+          <div className="animate-pulse space-y-5" aria-hidden="true">
+            <div className="h-96 rounded-xl border border-soc-line bg-soc-panel/60" />
+          </div>
+        }
+      >
+        <SystemHealthDashboard />
+      </Suspense>
     </>
   );
 }

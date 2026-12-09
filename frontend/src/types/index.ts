@@ -478,6 +478,120 @@ export interface FirewallActionListResponse {
   pages: number;
 }
 
+export interface DashboardTimeBucket {
+  bucket: string;
+  total: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export interface DashboardCategoryCount {
+  category: string;
+  count: number;
+}
+
+export interface DashboardResponseBucket {
+  bucket: string;
+  succeeded: number;
+  failed: number;
+  simulated: number;
+  pending: number;
+}
+
+export interface DashboardOverview {
+  range_hours: number;
+  generated_at: string;
+  alerts_total: number;
+  alerts_previous_total: number;
+  alerts_trend_pct: number | null;
+  severity_counts: Record<string, number>;
+  timeseries: DashboardTimeBucket[];
+  categories: DashboardCategoryCount[];
+  incidents_total: number;
+  incidents_active: number;
+  incident_status_counts: Record<string, number>;
+  blocked_ips_active: number;
+  responses_succeeded: number;
+  responses_failed: number;
+  responses_simulated: number;
+  pending_approvals: number;
+  response_activity: DashboardResponseBucket[];
+}
+
+export interface AuditLogRecord {
+  id: string;
+  user_id: string | null;
+  username: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  ip_address: string | null;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface ResponseConfig {
+  mode: string;
+  auto_block_enabled: boolean;
+  dry_run: boolean;
+  firewall_enabled: boolean;
+  execution_allowed: boolean;
+  execution_block_reason: string | null;
+  updated_by_id: string | null;
+  updated_at: string | null;
+}
+
+export interface ResponseStatus extends ResponseConfig {
+  pending_approvals: number;
+  active_blocks: number;
+  expiring_soon: number;
+  last_successful_action_at: string | null;
+  firewall_reachable: boolean | null;
+  ufw_active: boolean | null;
+  helper_dry_run: boolean | null;
+  checked_at: string;
+}
+
+export interface ResponseActionRecord {
+  id: string;
+  incident_id: string | null;
+  policy_id: string | null;
+  alert_id: string | null;
+  action_type: string;
+  target_ip: string | null;
+  execution_status: string;
+  execution_mode: string;
+  decision_type: string | null;
+  reason: string | null;
+  result: string | null;
+  error_message: string | null;
+  requested_by: string | null;
+  approved_by_id: string | null;
+  approved_at: string | null;
+  expires_at: string | null;
+  executed_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface ResponseActionListResponse {
+  items: ResponseActionRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
 export interface FirewallBlockResult {
   action_id: string | null;
   blocked_ip_id: string | null;

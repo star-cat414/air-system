@@ -32,6 +32,7 @@ export interface StoredAlertQuery {
   protocol?: string;
   status?: string;
   source_type?: string;
+  category?: string;
   page?: number;
   page_size?: number;
   sort_by?: string;
@@ -60,6 +61,7 @@ export async function listStoredAlerts(
         protocol: params.protocol,
         status: params.status,
         source_type: params.source_type,
+        category: params.category,
         page: params.page,
         page_size: params.page_size,
         sort_by: params.sort_by,

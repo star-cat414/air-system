@@ -17,6 +17,13 @@ const toneStyles: Record<MetricTone, string> = {
   red: "border-soc-red/20 bg-soc-red/10 text-soc-red",
 };
 
+const gradientStyles: Record<MetricTone, string> = {
+  cyan: "from-blue-500 via-violet-500 to-cyan-400",
+  green: "from-emerald-500 to-teal-300",
+  amber: "from-amber-500 to-orange-400",
+  red: "from-red-500 to-rose-400",
+};
+
 export function MetricCard({
   label,
   value,
@@ -25,7 +32,11 @@ export function MetricCard({
   tone = "cyan",
 }: MetricCardProps) {
   return (
-    <article className="soc-panel group relative overflow-hidden p-4 sm:p-5">
+    <article className="soc-panel soc-card-hover group relative overflow-hidden p-4 sm:p-5">
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${gradientStyles[tone]}`}
+      />
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-soc-muted">{label}</p>

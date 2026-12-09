@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-soc-bg: #05090d;
-  --color-soc-panel: #0a1118;
-  --color-soc-raised: #0e1822;
-  --color-soc-line: #1b2a36;
-  --color-soc-line-strong: #294050;
-  --color-soc-text: #e7eef4;
-  --color-soc-muted: #8494a3;
-  --color-soc-faint: #5d6d7b;
-  --color-soc-accent: #22d3ee;
-  --color-soc-accent-soft: #0e7490;
-  --color-soc-green: #34d399;
-  --color-soc-amber: #fbbf24;
-  --color-soc-red: #fb7185;
-  --color-soc-violet: #a78bfa;
+  --color-soc-bg: #0b1020;
+  --color-soc-panel: #151f35;
+  --color-soc-raised: #1b2742;
+  --color-soc-line: #263354;
+  --color-soc-line-strong: #35497a;
+  --color-soc-text: #e8eef9;
+  --color-soc-muted: #9aa8c7;
+  --color-soc-faint: #6b7ba3;
+  --color-soc-accent: #3b82f6;
+  --color-soc-accent-soft: #1d4ed8;
+  --color-soc-cyan: #06b6d4;
+  --color-soc-green: #10b981;
+  --color-soc-amber: #f59e0b;
+  --color-soc-red: #ef4444;
+  --color-soc-violet: #8b5cf6;
 
   --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, ui-monospace, monospace;
@@ -22,6 +23,20 @@
 
 :root {
   color-scheme: dark;
+}
+
+/* Light theme (toggled from the header; persisted in localStorage).
+   Only token values change — every utility/page already reads these vars. */
+html.light {
+  color-scheme: light;
+  --color-soc-bg: #eef2f9;
+  --color-soc-panel: #ffffff;
+  --color-soc-raised: #e6edf8;
+  --color-soc-line: #c7d2e4;
+  --color-soc-line-strong: #9fb0cc;
+  --color-soc-text: #152238;
+  --color-soc-muted: #52637f;
+  --color-soc-faint: #7b8aa5;
 }
 
 * {
@@ -39,10 +54,10 @@ body {
   color: var(--color-soc-text);
   background-color: var(--color-soc-bg);
   background-image:
-    linear-gradient(rgba(34, 211, 238, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.025) 1px, transparent 1px),
-    radial-gradient(circle at 85% -10%, rgba(14, 116, 144, 0.18), transparent 30rem),
-    radial-gradient(circle at 10% 110%, rgba(52, 211, 153, 0.06), transparent 26rem);
+    linear-gradient(rgba(59, 130, 246, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 85% -10%, rgba(139, 92, 246, 0.16), transparent 30rem),
+    radial-gradient(circle at 10% 110%, rgba(6, 182, 212, 0.08), transparent 26rem);
   background-size: 48px 48px, 48px 48px, auto, auto;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -50,7 +65,7 @@ body {
 }
 
 ::selection {
-  color: #041014;
+  color: #ffffff;
   background: var(--color-soc-accent);
 }
 
@@ -109,7 +124,26 @@ input {
     inset: 0;
     pointer-events: none;
     content: "";
-    background: linear-gradient(130deg, rgba(34, 211, 238, 0.07), transparent 42%);
+    background: linear-gradient(130deg, rgba(59, 130, 246, 0.10), transparent 42%);
+  }
+
+  .soc-card-hover {
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .soc-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-soc-line-strong);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 20px 44px -28px rgba(2, 6, 23, 0.85);
+  }
+
+  .soc-gradient-text {
+    background: linear-gradient(92deg, #60a5fa, #a78bfa 55%, #22d3ee);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 }
 

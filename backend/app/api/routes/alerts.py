@@ -57,6 +57,7 @@ def list_stored_alerts(
         default=None,
         pattern="^(suricata|nginx|wazuh|unknown)$",
     ),
+    category: str | None = Query(default=None, max_length=64),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     sort_by: Literal["alert_timestamp", "rule_level", "created_at"] = Query(
@@ -80,6 +81,7 @@ def list_stored_alerts(
             protocol=protocol,
             status=status,
             source_type=source_type,
+            category=category,
             page=page,
             page_size=page_size,
             sort_by=sort_by,

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import ColumnExpressionArgument, func, select
+from sqlalchemy import ColumnExpressionArgument, String, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BusinessRuleError
@@ -45,6 +45,7 @@ class AlertFilters:
     protocol: str | None = None
     status: str | None = None
     source_type: str | None = None
+    category: str | None = None
     page: int = 1
     page_size: int = 20
     sort_by: str = "alert_timestamp"
@@ -114,6 +115,16 @@ def _conditions(
         conditions.append(Alert.status == filters.status)
     if filters.source_type:
         conditions.append(Alert.source_type == filters.source_type)
+    if filters.category:
+        category = filters.category.strip().lower()
+        conditions.append(
+            or_(
+                Alert.source_type == category,
+                func.lower(Alert.alert_category).contains(category),
+                Alert.rule_groups.cast(String).ilike(f"%{category}%"),
+                func.lower(Alert.rule_description).contains(category),
+            )
+        )
     return conditions
 
 

@@ -4,12 +4,14 @@ import {
   ClipboardList,
   FileBarChart2,
   Flame,
+  History,
   LayoutDashboard,
   Radar,
   ScrollText,
   Settings,
   ShieldAlert,
   UsersRound,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -64,13 +66,27 @@ export const navigationSections: NavSection[] = [
         icon: Flame,
         requiredPermissions: ["firewall:read"],
       },
+      {
+        label: "Response Center",
+        href: "/response",
+        description: "Automated response modes and approvals",
+        icon: Zap,
+        requiredPermissions: ["firewall:read"],
+      },
+      {
+        label: "Response History",
+        href: "/response-history",
+        description: "Every response decision and execution",
+        icon: History,
+        requiredPermissions: ["firewall:read"],
+      },
     ],
   },
   {
     label: "Governance",
     items: [
       {
-        label: "Policies",
+        label: "Response Policies",
         href: "/policies",
         description: "Response and escalation rules",
         icon: ClipboardList,
@@ -112,9 +128,8 @@ export const navigationSections: NavSection[] = [
       {
         label: "Settings",
         href: "/settings",
-        description: "Platform configuration",
+        description: "Profile, theme and preferences",
         icon: Settings,
-        requiredPermissions: ["system:settings"],
       },
     ],
   },

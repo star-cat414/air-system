@@ -1,397 +1,314 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import Link from "next/link";
 import {
-  Activity,
-  ArrowRight,
   BellRing,
-  CircleCheck,
-  CircleDashed,
-  Database,
+  Clock,
   Flame,
-  Network,
-  Radar,
-  Server,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  TerminalSquare,
+  Zap,
 } from "lucide-react";
 
 import {
   BackendHealthPanel,
   BackendHealthSkeleton,
 } from "@/components/backend-health-panel";
-import { MetricCard } from "@/components/metric-card";
+import { SeverityBadge } from "@/components/badges";
+import {
+  AlertsTrendChart,
+  CategoryBarChart,
+  IncidentStatusDonut,
+  ResponseActivityChart,
+  SeverityDonut,
+} from "@/components/charts";
+import { ChartCard } from "@/components/chart-card";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
+import { ErrorState, TableSkeleton } from "@/components/state-panels";
+import { listStoredAlerts } from "@/services/alerts";
+import { getDashboardOverview } from "@/services/dashboard";
+import { listIncidents } from "@/services/incidents";
+import type { DashboardOverview } from "@/types";
 
 export const metadata: Metadata = {
   title: "Overview",
 };
 
-const readiness = [
-  {
-    label: "Windows control plane",
-    detail: "Next.js + FastAPI",
-    state: "Ready",
-    tone: "ready",
-  },
-  {
-    label: "PostgreSQL 18",
-    detail: "SQLAlchemy 2.x configuration",
-    state: "Configured",
-    tone: "ready",
-  },
-  {
-    label: "Wazuh Manager / Indexer",
-    detail: "Backend-mediated monitoring APIs",
-    state: "Phase 4",
-    tone: "ready",
-  },
-  {
-    label: "Suricata + Nginx telemetry",
-    detail: "Already forwarding to Wazuh",
-    state: "Monitoring",
-    tone: "pending",
-  },
-  {
-    label: "Restricted firewall helper",
-    detail: "Allow-listed SSH operations",
-    state: "Planned",
-    tone: "pending",
-  },
-  {
-    label: "Automated response engine",
-    detail: "Policy-driven containment",
-    state: "Planned",
-    tone: "pending",
-  },
+type SearchParams = Record<string, string | string[] | undefined>;
+
+const RANGES = [
+  { hours: 24, label: "Last 24 hours" },
+  { hours: 168, label: "Last 7 days" },
+  { hours: 720, label: "Last 30 days" },
 ] as const;
 
-const quickLinks = [
-  {
-    href: "/alerts",
-    label: "Alert queue",
-    description: "Prepared for Wazuh ingestion",
-    icon: BellRing,
-  },
-  {
-    href: "/incidents",
-    label: "Incident workspace",
-    description: "Triage and response lifecycle",
-    icon: ShieldAlert,
-  },
-  {
-    href: "/firewall",
-    label: "Firewall control",
-    description: "Restricted Ubuntu integration",
-    icon: Flame,
-  },
-] as const;
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }).format(date);
+}
 
-export default function OverviewPage() {
+function trendFor(overview: DashboardOverview) {
+  if (overview.alerts_trend_pct === null) {
+    return null;
+  }
+  return {
+    value: `${Math.abs(overview.alerts_trend_pct)}%`,
+    direction:
+      overview.alerts_trend_pct > 0
+        ? ("up" as const)
+        : overview.alerts_trend_pct < 0
+          ? ("down" as const)
+          : ("flat" as const),
+    label: "vs previous period (more alerts is worse)",
+  };
+}
+
+async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
+  const [overview, recentAlerts, recentIncidents] = await Promise.all([
+    getDashboardOverview(rangeHours),
+    listStoredAlerts({ page: 1, page_size: 6, sort_by: "alert_timestamp", sort_order: "desc" }),
+    listIncidents({ page: 1, page_size: 6, sort_by: "created_at", sort_order: "desc" }),
+  ]);
+
+  if (!overview) {
+    return (
+      <ErrorState
+        title="Dashboard data is unavailable"
+        message="The control-plane API could not be reached, or the overview aggregation failed. All statistics on this page come from PostgreSQL through FastAPI — nothing is fabricated."
+      />
+    );
+  }
+
+  const severityCounts = {
+    critical: overview.severity_counts.critical ?? 0,
+    high: overview.severity_counts.high ?? 0,
+    medium: overview.severity_counts.medium ?? 0,
+    low: overview.severity_counts.low ?? 0,
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center gap-2" aria-label="Time range">
+        {RANGES.map((range) => (
+          <Link
+            key={range.hours}
+            href={`/overview?range=${range.hours}`}
+            aria-current={range.hours === rangeHours ? "true" : undefined}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+              range.hours === rangeHours
+                ? "border-soc-accent/40 bg-gradient-to-r from-blue-500/20 to-violet-500/20 text-soc-text"
+                : "border-soc-line bg-soc-panel text-soc-muted hover:border-soc-line-strong hover:text-soc-text"
+            }`}
+          >
+            {range.label}
+          </Link>
+        ))}
+        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-soc-faint">
+          Generated {formatTimestamp(overview.generated_at)} UTC · real DB data
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard
+          label="Total security alerts"
+          value={String(overview.alerts_total)}
+          note={`In selected range · ${overview.alerts_previous_total} in previous period`}
+          icon={BellRing}
+          gradient="from-blue-500 to-violet-500"
+          trend={trendFor(overview)}
+        />
+        <StatCard
+          label="Critical alerts"
+          value={String(severityCounts.critical)}
+          note={`High ${severityCounts.high} · Medium ${severityCounts.medium} · Low ${severityCounts.low}`}
+          icon={ShieldAlert}
+          gradient="from-red-500 to-orange-400"
+        />
+        <StatCard
+          label="Active incidents"
+          value={String(overview.incidents_active)}
+          note={`${overview.incidents_total} incidents total`}
+          icon={ShieldAlert}
+          gradient="from-cyan-500 to-blue-500"
+        />
+        <StatCard
+          label="Blocked IP addresses"
+          value={String(overview.blocked_ips_active)}
+          note="Active project-managed blocks"
+          icon={Flame}
+          gradient="from-orange-500 to-amber-400"
+        />
+        <StatCard
+          label="Automated responses"
+          value={String(overview.responses_succeeded)}
+          note={`Failed ${overview.responses_failed} · Simulated ${overview.responses_simulated}`}
+          icon={Zap}
+          gradient="from-violet-500 to-fuchsia-400"
+        />
+        <StatCard
+          label="Pending approvals"
+          value={String(overview.pending_approvals)}
+          note="Decisions awaiting an authorized reviewer"
+          icon={Clock}
+          gradient="from-amber-500 to-yellow-400"
+        />
+      </div>
+
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)]">
+        <ChartCard
+          title="Security alerts over time"
+          subtitle={`${rangeHours <= 48 ? "Hourly" : "Daily"} buckets · stacked by severity`}
+        >
+          <AlertsTrendChart data={overview.timeseries} />
+        </ChartCard>
+        <ChartCard title="Alert severity distribution" subtitle="Selected range">
+          <SeverityDonut counts={severityCounts} />
+        </ChartCard>
+      </div>
+
+      <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <ChartCard title="Attack categories" subtitle="Classified from stored alert fields">
+          <CategoryBarChart data={overview.categories} />
+        </ChartCard>
+        <ChartCard title="Incident status" subtitle={`${overview.incidents_total} incidents total`}>
+          <IncidentStatusDonut counts={overview.incident_status_counts} />
+        </ChartCard>
+        <ChartCard title="Automated response activity" subtitle="Block/unblock executions in range">
+          <ResponseActivityChart data={overview.response_activity} />
+        </ChartCard>
+      </div>
+
+      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+        <section className="soc-panel overflow-hidden" aria-labelledby="recent-alerts-title">
+          <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
+            <BellRing className="size-4 text-soc-accent" aria-hidden="true" />
+            <h3 id="recent-alerts-title" className="text-sm font-semibold text-soc-text">Recent alerts</h3>
+            <Link href="/alerts" className="ml-auto text-[11px] text-soc-accent hover:text-soc-text">
+              Open alerts →
+            </Link>
+          </div>
+          {!recentAlerts || recentAlerts.items.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-soc-faint">
+              {recentAlerts ? "No alerts stored yet." : "Recent alerts are unavailable."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-soc-line/70">
+              {recentAlerts.items.map((alert) => (
+                <li key={alert.id} className="flex items-center gap-3 px-4 py-3">
+                  <SeverityBadge severity={alert.severity} />
+                  <span className="min-w-0 flex-1">
+                    <Link
+                      href={`/alerts?alert=${alert.id}`}
+                      className="block truncate text-xs font-medium text-soc-text hover:text-soc-accent"
+                    >
+                      {alert.rule_description}
+                    </Link>
+                    <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
+                      {alert.source_ip ?? "—"} · rule {alert.rule_id} · {formatTimestamp(alert.alert_timestamp)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="soc-panel overflow-hidden" aria-labelledby="recent-incidents-title">
+          <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
+            <ShieldAlert className="size-4 text-soc-accent" aria-hidden="true" />
+            <h3 id="recent-incidents-title" className="text-sm font-semibold text-soc-text">Recent incidents</h3>
+            <Link href="/incidents" className="ml-auto text-[11px] text-soc-accent hover:text-soc-text">
+              Open incidents →
+            </Link>
+          </div>
+          {!recentIncidents || recentIncidents.items.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-soc-faint">
+              {recentIncidents ? "No incidents created yet." : "Recent incidents are unavailable."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-soc-line/70">
+              {recentIncidents.items.map((incident) => (
+                <li key={incident.id} className="flex items-center gap-3 px-4 py-3">
+                  <SeverityBadge severity={incident.severity} />
+                  <span className="min-w-0 flex-1">
+                    <Link
+                      href={`/incidents/${incident.id}`}
+                      className="block truncate text-xs font-medium text-soc-text hover:text-soc-accent"
+                    >
+                      {incident.incident_number ?? incident.title}
+                    </Link>
+                    <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
+                      {incident.status} · {incident.assigned_user?.username ?? "unassigned"} ·{" "}
+                      {formatTimestamp(incident.created_at)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="mt-5">
+        <Suspense fallback={<BackendHealthSkeleton />}>
+          <BackendHealthPanel />
+        </Suspense>
+      </div>
+    </>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="animate-pulse space-y-5" aria-hidden="true">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="h-32 rounded-xl border border-soc-line bg-soc-panel/60" />
+        ))}
+      </div>
+      <div className="h-80 rounded-xl border border-soc-line bg-soc-panel/60" />
+      <TableSkeleton rows={4} />
+    </div>
+  );
+}
+
+export default async function OverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const rawRange = typeof params.range === "string" ? Number.parseInt(params.range, 10) : 24;
+  const rangeHours = [24, 168, 720].includes(rawRange) ? rawRange : 24;
+
   return (
     <>
       <PageHeader
         eyebrow="Operations"
         title="Security operations overview"
-        description="Control-plane readiness for the Automated Incident Response System. Wazuh monitoring is available through FastAPI when backend credentials are configured."
-        badge="Phase 4 · Wazuh monitoring"
+        description="Live posture from PostgreSQL through FastAPI: alerts, incidents, firewall blocks and automated responses."
+        badge="Phase 10 · SOC dashboard"
         action={
           <Link
             href="/system-health"
-            className="inline-flex items-center gap-2 rounded-lg border border-soc-accent/25 bg-soc-accent/[0.07] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent"
+            className="inline-flex items-center gap-2 rounded-lg border border-soc-accent/25 bg-soc-accent/[0.07] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10"
           >
-            Open system health
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            System health
           </Link>
         }
       />
-
-      <div className="mb-5 flex flex-col gap-3 rounded-xl border border-soc-accent/15 bg-soc-accent/[0.045] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <Sparkles
-            className="mt-0.5 size-4 shrink-0 text-soc-accent"
-            strokeWidth={1.8}
-            aria-hidden="true"
-          />
-          <div>
-            <p className="text-xs font-medium text-soc-text">
-              Phase 4 adds read-only Wazuh monitoring and alert synchronization.
-            </p>
-            <p className="mt-0.5 text-[11px] leading-5 text-soc-muted">
-              Authentication and RBAC protect every Wazuh endpoint. Firewall
-              actions and automated response remain intentionally disabled.
-            </p>
-          </div>
-        </div>
-        <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.13em] text-soc-accent/80">
-          Read-only integration
-        </span>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          label="Active alerts"
-          value="0"
-          note="No alert ingestion configured"
-          icon={BellRing}
-          tone="cyan"
-        />
-        <MetricCard
-          label="Open incidents"
-          value="0"
-          note="Incident workflow starts in Phase 2"
-          icon={ShieldAlert}
-          tone="red"
-        />
-        <MetricCard
-          label="Firewall actions"
-          value="0"
-          note="Command execution is not enabled"
-          icon={Flame}
-          tone="amber"
-        />
-        <MetricCard
-          label="Monitored agents"
-          value="—"
-          note="Wazuh agent API not connected"
-          icon={Radar}
-          tone="green"
-        />
-      </div>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-        <Suspense fallback={<BackendHealthSkeleton />}>
-          <BackendHealthPanel />
-        </Suspense>
-
-        <section className="soc-panel p-5 sm:p-6" aria-labelledby="readiness-title">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="soc-kicker">Architecture</p>
-              <h3
-                id="readiness-title"
-                className="mt-1.5 text-base font-semibold text-soc-text"
-              >
-                Platform readiness
-              </h3>
-            </div>
-            <span className="rounded-full border border-soc-line bg-black/20 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-faint">
-              Roadmap
-            </span>
-          </div>
-
-          <ul className="mt-4 divide-y divide-soc-line/70">
-            {readiness.map((item) => (
-              <li
-                key={item.label}
-                className="flex items-center justify-between gap-4 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {item.tone === "ready" ? (
-                    <CircleCheck
-                      className="size-4 shrink-0 text-soc-green"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <CircleDashed
-                      className="size-4 shrink-0 text-soc-faint"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-soc-text">
-                      {item.label}
-                    </p>
-                    <p className="truncate text-[10px] text-soc-faint">
-                      {item.detail}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] ${
-                    item.tone === "ready" ? "text-soc-green" : "text-soc-faint"
-                  }`}
-                >
-                  {item.state}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,0.55fr)]">
-        <section className="soc-panel overflow-hidden" aria-labelledby="activity-title">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-soc-line/70 px-5 py-4 sm:px-6">
-            <div>
-              <p className="soc-kicker">Operations</p>
-              <h3
-                id="activity-title"
-                className="mt-1.5 text-base font-semibold text-soc-text"
-              >
-                Recent activity
-              </h3>
-            </div>
-            <Link
-              href="/audit-logs"
-              className="inline-flex items-center gap-1.5 text-[11px] text-soc-muted transition hover:text-soc-accent"
-            >
-              Audit trail
-              <ArrowRight className="size-3" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-soc-line/60 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-                  <th className="px-5 py-3 font-medium sm:px-6">Time</th>
-                  <th className="px-4 py-3 font-medium">Source</th>
-                  <th className="px-4 py-3 font-medium">Signal</th>
-                  <th className="px-5 py-3 text-right font-medium sm:px-6">
-                    Severity
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td colSpan={4} className="px-5 py-14 text-center sm:px-6">
-                    <ShieldCheck
-                      className="mx-auto size-7 text-soc-faint/60"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                    <p className="mt-3 text-xs font-medium text-soc-muted">
-                      No alerts or incidents recorded
-                    </p>
-                    <p className="mx-auto mt-1 max-w-sm text-[11px] leading-5 text-soc-faint">
-                      Wazuh and Suricata events will appear here after the
-                      integration service is implemented and secured.
-                    </p>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <div className="space-y-3">
-          {quickLinks.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="soc-panel group flex items-center gap-3.5 p-4 transition hover:border-soc-line-strong hover:bg-soc-raised/70"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-black/20 text-soc-muted transition group-hover:border-soc-accent/25 group-hover:text-soc-accent">
-                  <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-medium text-soc-text">
-                    {item.label}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[10px] text-soc-faint">
-                    {item.description}
-                  </span>
-                </span>
-                <ArrowRight
-                  className="size-3.5 text-soc-faint transition group-hover:translate-x-0.5 group-hover:text-soc-accent"
-                  aria-hidden="true"
-                />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      <section className="soc-panel mt-5 p-5 sm:p-6" aria-labelledby="pipeline-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="soc-kicker">Data path</p>
-            <h3
-              id="pipeline-title"
-              className="mt-1.5 text-base font-semibold text-soc-text"
-            >
-              Control-plane boundary
-            </h3>
-          </div>
-          <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-            Credentials remain server-side
-          </span>
-        </div>
-
-        <div className="mt-5 grid gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:items-center">
-          <PipelineNode
-            icon={Network}
-            title="Kali / monitored hosts"
-            subtitle="Simulation and network traffic"
-          />
-          <PipelineArrow />
-          <PipelineNode
-            icon={Server}
-            title="Ubuntu security stack"
-            subtitle="Wazuh · Suricata · Nginx · UFW"
-          />
-          <PipelineArrow />
-          <PipelineNode
-            icon={TerminalSquare}
-            title="FastAPI control plane"
-            subtitle="REST API · validation · orchestration"
-            active
-          />
-          <PipelineArrow />
-          <PipelineNode
-            icon={Database}
-            title="Next.js + PostgreSQL"
-            subtitle="SOC console and platform data"
-          />
-        </div>
-      </section>
+      <Suspense fallback={<OverviewSkeleton />}>
+        <OverviewDashboard rangeHours={rangeHours} />
+      </Suspense>
     </>
-  );
-}
-
-interface PipelineNodeProps {
-  icon: typeof Activity;
-  title: string;
-  subtitle: string;
-  active?: boolean;
-}
-
-function PipelineNode({
-  icon: Icon,
-  title,
-  subtitle,
-  active = false,
-}: PipelineNodeProps) {
-  return (
-    <div
-      className={`rounded-xl border p-3.5 ${
-        active
-          ? "border-soc-accent/25 bg-soc-accent/[0.055]"
-          : "border-soc-line/80 bg-black/15"
-      }`}
-    >
-      <Icon
-        className={`size-4 ${active ? "text-soc-accent" : "text-soc-faint"}`}
-        strokeWidth={1.8}
-        aria-hidden="true"
-      />
-      <p className="mt-2.5 text-[11px] font-medium text-soc-text">{title}</p>
-      <p className="mt-0.5 text-[10px] leading-4 text-soc-faint">{subtitle}</p>
-    </div>
-  );
-}
-
-function PipelineArrow() {
-  return (
-    <div className="hidden items-center justify-center lg:flex" aria-hidden="true">
-      <ArrowRight className="size-3.5 text-soc-faint/60" />
-    </div>
   );
 }
