@@ -27,6 +27,7 @@ from app.models.base import utc_now
 if TYPE_CHECKING:
     from app.models.alert import Alert
     from app.models.blocked_ip import BlockedIP
+    from app.models.incident_note import IncidentNote
     from app.models.response_action import ResponseAction
     from app.models.user import User
 
@@ -39,7 +40,7 @@ class Incident(Base):
             name="severity_valid",
         ),
         CheckConstraint(
-            "status IN ('open', 'investigating', 'contained', 'resolved', 'closed')",
+            "status IN ('new', 'open', 'investigating', 'resolved', 'closed')",
             name="status_valid",
         ),
         Index("ix_incidents_status", "status"),
@@ -97,6 +98,29 @@ class Incident(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    # Phase 6 optional fields. All nullable so pre-Phase 6 rows remain valid;
+    # the incident number is generated from a PostgreSQL sequence at creation
+    # (see app/services/incident_service.py), never by count-then-increment.
+    incident_number: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, unique=True
+    )
+    destination_ip: Mapped[str | None] = mapped_column(INET, nullable=True)
+    protocol: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    detection_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    resolution_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    updated_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -113,10 +137,16 @@ class Incident(Base):
 
     assigned_user: Mapped[User | None] = relationship(
         back_populates="incidents",
+        foreign_keys="Incident.assigned_user_id",
     )
     alerts: Mapped[list[Alert]] = relationship(
         secondary=incident_alerts,
         back_populates="incidents",
+    )
+    notes: Mapped[list[IncidentNote]] = relationship(
+        back_populates="incident",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     response_actions: Mapped[list[ResponseAction]] = relationship(
         back_populates="incident",

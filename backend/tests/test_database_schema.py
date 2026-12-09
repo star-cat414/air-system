@@ -48,6 +48,7 @@ EXPECTED_TABLES = {
     "audit_logs",
     "blocked_ips",
     "incident_alerts",
+    "incident_notes",
     "incidents",
     "policies",
     "response_actions",

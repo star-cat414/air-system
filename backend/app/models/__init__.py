@@ -8,6 +8,7 @@ from app.models.associations import incident_alerts, user_roles
 from app.models.audit_log import AuditLog
 from app.models.blocked_ip import BlockedIP
 from app.models.incident import Incident
+from app.models.incident_note import IncidentNote
 from app.models.policy import Policy
 from app.models.response_action import ResponseAction
 from app.models.role import Role
@@ -19,6 +20,7 @@ __all__ = [
     "AuditLog",
     "BlockedIP",
     "Incident",
+    "IncidentNote",
     "Policy",
     "ResponseAction",
     "Role",

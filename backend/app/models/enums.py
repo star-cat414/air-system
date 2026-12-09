@@ -19,9 +19,12 @@ class IncidentSeverity(StrEnum):
 
 
 class IncidentStatus(StrEnum):
+    # Phase 6 lifecycle. The Phase 2 "contained" value is retired by migration
+    # c6e8b3d5a729 (no incident rows used it); containment/response execution
+    # belongs to later phases, not to the incident status lifecycle.
+    NEW = "new"
     OPEN = "open"
     INVESTIGATING = "investigating"
-    CONTAINED = "contained"
     RESOLVED = "resolved"
     CLOSED = "closed"
 

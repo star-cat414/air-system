@@ -4,18 +4,19 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 5 status:** the Phase 4 Wazuh integration plus a reliable alert ingestion pipeline —
-> validate, normalize (Suricata/Nginx/generic), deduplicate, store in PostgreSQL with raw JSON
-> preserved, persisted ingestion statistics, stored-alert APIs (`/api/alerts`), opt-in scheduled
-> ingestion, and a protected Next.js SOC Alerts page. Background ingestion is opt-in and
-> single-process. Firewall execution, automated response, the policy engine and reports remain
-> intentionally unimplemented and are labelled as future work.
+> **Phase 6 status:** Phases 3–5 plus incident management — create incidents manually or from
+> stored alerts, associate alerts, assign analysts/operators/admins, append-only investigation
+> notes, a validated status lifecycle (new → open/investigating → resolved → closed, with
+> admin-only reopening of closed incidents), timeline and statistics APIs, and a protected
+> Next.js Incidents workspace. Firewall execution, automated response, the policy engine and
+> reports remain intentionally unimplemented and are labelled as future work.
 >
-> Phase 5 is verified by automated tests with mocked Wazuh responses against a disposable
-> PostgreSQL database. See [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md)
-> for the pipeline, endpoints and scheduling, and
-> [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for the required connectivity and
-> certificate checks before claiming live ingestion.
+> Phase 6 is verified by automated tests against a disposable PostgreSQL database. See
+> [`docs/incident-management.md`](docs/incident-management.md) for the lifecycle, severity model,
+> incident numbering, assignment rules and endpoints;
+> [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md) for the
+> alert pipeline, and [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for Wazuh
+> connectivity/certificate checks.
 
 ## Stack
 
@@ -101,7 +102,8 @@ automated-incident-response/
 │   ├── development.md
 │   ├── phase-1.md
 │   ├── wazuh-integration.md
-│   └── alert-ingestion-and-normalization.md
+│   ├── alert-ingestion-and-normalization.md
+│   └── incident-management.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -316,7 +318,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3, Phase 4 and Phase 5 scope
+## Phase 3, Phase 4, Phase 5 and Phase 6 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -342,19 +344,30 @@ now runs the same pipeline. The Next.js `/alerts` page shows summary cards, filt
 table, alert detail with raw JSON, and ingestion status. See
 [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md).
 
+Phase 6 delivered: incident CRUD/list/statistics APIs under the existing RBAC permissions
+(Analyst create/update/assign, Operator read + operational notes, Viewer read), creation from
+one or more stored alerts with an optional documented rule-level severity suggestion that never
+overwrites manual severity, a validated lifecycle (summary required to resolve, admin-only
+reopen of closed incidents), sequence-generated incident numbers (`INC-<year>-<seq>`),
+alert association/removal that preserves alert records and maintains first/last seen,
+assignment validation (active Analyst/Operator/Admin only), append-only investigation notes,
+and a chronological timeline backed by the existing audit log — plus the Next.js Incidents
+list/detail workspace. See [`docs/incident-management.md`](docs/incident-management.md).
+
 Not delivered: firewall/SSH command execution, automated blocking, the policy engine,
-incident lifecycle UI, report generation and Docker. Phase 5 adds one additive Alembic migration
-(`a1c5e7f9b2d4`) with optional nullable source-specific columns on `alerts`; no existing alert
-rows are modified or deleted.
+automated incident creation/correlation, report generation and Docker. Phase 5 adds one additive
+Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific columns on `alerts`;
+Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle status constraint and
+the append-only `incident_notes` table). No existing alert rows are modified or deleted.
 
 ## Manual remaining setup
 
 1. Create the `automated_incident_response` database and `air_user` role (see
    [`docs/database-setup.md`](docs/database-setup.md)).
 2. Set `DATABASE_URL` and a generated `JWT_SECRET_KEY` in `backend/.env`.
-3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3 and Phase 5 migrations
-   (Phase 5 only adds nullable columns; approve the development-database upgrade explicitly —
-   the test suite applies migrations to the disposable `_test` database automatically).
+3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5 and Phase 6
+   migrations (all additive; approve the development-database upgrade explicitly — the test
+   suite applies migrations to the disposable `_test` database automatically).
 4. Run `python -m app.cli.create_admin` to create the first administrator.
 5. Restart the backend and confirm `/api/system/database-health` reports `connected`.
 6. Set the `WAZUH_*` variables in `backend/.env`, install/point to the Wazuh CA, and run the
@@ -376,4 +389,5 @@ rows are modified or deleted.
 - [Phase 1 checklist](docs/phase-1.md)
 - [Wazuh integration and connectivity checks](docs/wazuh-integration.md)
 - [Alert ingestion and normalization](docs/alert-ingestion-and-normalization.md)
+- [Incident management](docs/incident-management.md)
 - [Agent/coding rules](AGENTS.md)

@@ -171,6 +171,12 @@ def _summary(alert: Alert) -> StoredAlertSummary:
     )
 
 
+def alert_to_summary(alert: Alert) -> StoredAlertSummary:
+    """Public DTO conversion reused by incident alert summaries."""
+
+    return _summary(alert)
+
+
 def _sort_column(sort_by: str) -> Any:
     return {
         "alert_timestamp": Alert.alert_timestamp,

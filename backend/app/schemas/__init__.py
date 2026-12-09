@@ -12,7 +12,18 @@ from app.schemas.auth import (
 from app.schemas.blocked_ip import BlockedIPCreate, BlockedIPRead
 from app.schemas.database_health import DatabaseHealthResponse
 from app.schemas.health import ComponentHealth, HealthResponse
-from app.schemas.incident import IncidentCreate, IncidentRead
+from app.schemas.incident import (
+    IncidentCreate,
+    IncidentDetail,
+    IncidentListResponse,
+    IncidentNoteCreateRequest,
+    IncidentNoteRead,
+    IncidentRead,
+    IncidentStatistics,
+    IncidentSummary,
+    TimelineEvent,
+    TimelineResponse,
+)
 from app.schemas.policy import PolicyCreate, PolicyRead
 from app.schemas.response_action import ResponseActionCreate, ResponseActionRead
 from app.schemas.role import RoleCreate, RoleRead
@@ -51,7 +62,15 @@ __all__ = [
     "DatabaseHealthResponse",
     "HealthResponse",
     "IncidentCreate",
+    "IncidentDetail",
+    "IncidentListResponse",
+    "IncidentNoteCreateRequest",
+    "IncidentNoteRead",
     "IncidentRead",
+    "IncidentStatistics",
+    "IncidentSummary",
+    "TimelineEvent",
+    "TimelineResponse",
     "LoginRequest",
     "MessageResponse",
     "PolicyCreate",

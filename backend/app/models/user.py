@@ -20,6 +20,7 @@ from app.models.base import utc_now
 if TYPE_CHECKING:
     from app.models.audit_log import AuditLog
     from app.models.incident import Incident
+    from app.models.incident_note import IncidentNote
     from app.models.policy import Policy
     from app.models.response_action import ResponseAction
     from app.models.role import Role
@@ -78,6 +79,11 @@ class User(Base):
     )
     incidents: Mapped[list[Incident]] = relationship(
         back_populates="assigned_user",
+        foreign_keys="Incident.assigned_user_id",
+        passive_deletes=True,
+    )
+    incident_notes: Mapped[list[IncidentNote]] = relationship(
+        back_populates="author",
         passive_deletes=True,
     )
     audit_logs: Mapped[list[AuditLog]] = relationship(

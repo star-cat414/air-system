@@ -234,3 +234,102 @@ export interface IngestionStatus {
   window_end: string | null;
   error_summary: string | null;
 }
+
+export type IncidentSeverity = "low" | "medium" | "high" | "critical";
+export type IncidentStatusValue =
+  | "new"
+  | "open"
+  | "investigating"
+  | "resolved"
+  | "closed";
+
+export interface IncidentAssignee {
+  id: string;
+  username: string;
+  email: string;
+  roles: string[];
+}
+
+export interface IncidentSummary {
+  id: string;
+  incident_number: string | null;
+  title: string;
+  description: string | null;
+  severity: string;
+  status: string;
+  incident_type: string;
+  source_ip: string | null;
+  destination_ip: string | null;
+  protocol: string | null;
+  detection_source: string | null;
+  assigned_user_id: string | null;
+  assigned_user: IncidentAssignee | null;
+  first_seen: string;
+  last_seen: string;
+  resolved_at: string | null;
+  closed_at: string | null;
+  resolution_summary: string | null;
+  created_by_id: string | null;
+  updated_by_id: string | null;
+  created_at: string;
+  updated_at: string;
+  alert_count: number;
+}
+
+export interface IncidentNote {
+  id: string;
+  incident_id: string;
+  author_user_id: string | null;
+  author_username: string | null;
+  content: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TimelineEvent {
+  id: string;
+  action: string;
+  actor_user_id: string | null;
+  actor_username: string | null;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  alerts: StoredAlertSummary[];
+  notes: IncidentNote[];
+  timeline: TimelineEvent[];
+  allowed_statuses: string[];
+}
+
+export interface IncidentListResponse {
+  items: IncidentSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface IncidentStatistics {
+  total: number;
+  new: number;
+  open: number;
+  investigating: number;
+  resolved: number;
+  closed: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  unassigned: number;
+  created_in_range: number;
+  range_start: string | null;
+  range_end: string | null;
+}
+
+export interface AssignableUser {
+  id: string;
+  username: string;
+  email: string;
+  roles: string[];
+}

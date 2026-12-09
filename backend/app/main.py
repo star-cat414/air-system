@@ -19,10 +19,10 @@ logger = logging.getLogger("air.app")
 API_DESCRIPTION = """
 Central control-plane API for the Automated Incident Response System.
 
-**Phase 5 scope:** the Phase 4 control plane plus a reliable alert ingestion pipeline
-(validate, normalize, deduplicate, store), persisted ingestion statistics, locally stored
-alert APIs, scheduled/manual ingestion, and the SOC Alerts dashboard. Firewall execution
-and automated response remain intentionally disabled.
+**Phase 6 scope:** the Phase 5 control plane plus incident management — manual/alert-driven
+incident creation, alert association, assignment, investigation notes, a validated status
+lifecycle, timeline/statistics APIs, and the SOC Incidents workspace. Firewall execution and
+automated response remain intentionally disabled.
 """
 
 OPENAPI_TAGS = [
@@ -50,6 +50,13 @@ OPENAPI_TAGS = [
         "description": (
             "Locally stored normalized alerts, filtering, manual ingestion and "
             "persisted ingestion status."
+        ),
+    },
+    {
+        "name": "incidents",
+        "description": (
+            "Incident lifecycle, alert association, assignment, investigation "
+            "notes, timeline and statistics."
         ),
     },
 ]
