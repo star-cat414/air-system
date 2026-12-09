@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireUser } from "@/lib/auth";
 import { getResponseConfig } from "@/services/dashboard";
+import { getNotificationPreferences } from "@/services/notifications";
 import { getSystemHealth } from "@/services/system";
 import type { CurrentUser } from "@/types";
 import { NotificationPreferences } from "@/components/notification-preferences";
@@ -30,9 +31,10 @@ function formatTimestamp(value: string | null | undefined): string {
 }
 
 async function SettingsDashboard({ user }: { user: CurrentUser }) {
-  const [health, responseConfig] = await Promise.all([
+  const [health, responseConfig, notificationPrefs] = await Promise.all([
     getSystemHealth(),
     getResponseConfig(),
+    getNotificationPreferences(),
   ]);
 
   const detail: Array<[string, string]> = [
@@ -81,7 +83,10 @@ async function SettingsDashboard({ user }: { user: CurrentUser }) {
           <h3 id="notifications-title" className="text-sm font-semibold text-soc-text">Notification preferences</h3>
         </div>
         <div className="mt-4">
-          <NotificationPreferences />
+          <NotificationPreferences
+            initial={notificationPrefs}
+            canTestEmail={user.permissions.includes("system:settings")}
+          />
         </div>
       </section>
 

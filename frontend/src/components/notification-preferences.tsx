@@ -1,70 +1,89 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
-const STORAGE_KEY = "air-notification-prefs";
+import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
+import { TestEmailButton } from "@/components/notification-panels";
+import type { NotificationPreferences as Preferences } from "@/types";
 
-interface Preferences {
-  pendingApprovals: boolean;
-  criticalAlerts: boolean;
-  firewallFailures: boolean;
-  weeklyReport: boolean;
-}
+type PreferenceKey =
+  | "alert_critical"
+  | "alert_high"
+  | "incident_events"
+  | "response_approvals"
+  | "response_executions"
+  | "system_health"
+  | "email_enabled";
 
-const DEFAULTS: Preferences = {
-  pendingApprovals: true,
-  criticalAlerts: true,
-  firewallFailures: true,
-  weeklyReport: false,
-};
-
-const OPTIONS: Array<{ key: keyof Preferences; label: string; hint: string }> = [
-  { key: "pendingApprovals", label: "Pending response approvals", hint: "In-app notification badge when decisions await review" },
-  { key: "criticalAlerts", label: "Critical alerts", hint: "Hide/show critical entries in the notification panel" },
-  { key: "firewallFailures", label: "Firewall failures", hint: "Surface failed block/unblock attempts" },
-  { key: "weeklyReport", label: "Weekly report reminder", hint: "Reminder only — reports are generated on demand" },
+const OPTIONS: Array<{ key: PreferenceKey; label: string; hint: string }> = [
+  { key: "alert_critical", label: "Critical alerts", hint: "Critical alerts always remain visible in the notification center" },
+  { key: "alert_high", label: "High-severity alerts", hint: "New high-severity Wazuh/Suricata alerts" },
+  { key: "incident_events", label: "Incident events", hint: "Created, assigned, contained, resolved, false positive" },
+  { key: "response_approvals", label: "Response approvals", hint: "Approval required, approved and rejected decisions" },
+  { key: "response_executions", label: "Response executions", hint: "Executed, failed and expired automated actions" },
+  { key: "system_health", label: "System health", hint: "Verified integration failures (e.g. Wazuh ingestion runs)" },
+  { key: "email_enabled", label: "Email delivery", hint: "Also send notifications to your account email (only when SMTP is configured by an administrator)" },
 ];
 
-function subscribe(callback: () => void): () => void {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
+function readCookie(name: string): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  return document.cookie
+    .split("; ")
+    .find((entry) => entry.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
 }
 
-function getSnapshot(): string {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? "";
-  } catch {
-    return "";
+/**
+ * Server-backed per-user preferences (Phase 13). Replaces the former
+ * browser-localStorage panel: preferences now apply on the backend and are
+ * separate from global response policies.
+ */
+export function NotificationPreferences({
+  initial,
+  canTestEmail = false,
+}: {
+  initial: Preferences | null;
+  canTestEmail?: boolean;
+}) {
+  const [prefs, setPrefs] = useState<Preferences | null>(initial);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (!prefs) {
+    return (
+      <p className="rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5 text-[11px] leading-5 text-soc-faint">
+        Preferences could not be loaded from the control plane. Critical alerts
+        remain visible in the notification center regardless.
+      </p>
+    );
   }
-}
 
-function getServerSnapshot(): string {
-  return "";
-}
-
-function parsePreferences(raw: string): Preferences {
-  if (!raw) return DEFAULTS;
-  try {
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Preferences>) };
-  } catch {
-    return DEFAULTS;
-  }
-}
-
-export function NotificationPreferences() {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const prefs = useMemo(() => parsePreferences(raw), [raw]);
-  const [saved, setSaved] = useState(false);
-
-  function toggle(key: keyof Preferences) {
+  async function toggle(key: PreferenceKey) {
+    if (!prefs || saving) return;
     const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    setSaving(true);
+    setMessage(null);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      const response = await fetch("/api/notification-preferences", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          [CSRF_HEADER_NAME]: readCookie(CSRF_COOKIE_NAME) ?? "",
+        },
+        body: JSON.stringify({ [key]: next[key] }),
+      });
+      if (!response.ok) throw new Error("save failed");
+      const saved = (await response.json()) as Preferences;
+      setPrefs(saved);
+      setMessage("Saved.");
     } catch {
-      // Storage unavailable (private mode): preference applies this session only.
+      setPrefs(prefs);
+      setMessage("Could not save — your previous preferences were kept.");
+    } finally {
+      setSaving(false);
     }
-    window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
-    setSaved(true);
   }
 
   return (
@@ -74,7 +93,8 @@ export function NotificationPreferences() {
           <input
             type="checkbox"
             checked={prefs[option.key]}
-            onChange={() => toggle(option.key)}
+            disabled={saving}
+            onChange={() => void toggle(option.key)}
             className="mt-0.5 accent-soc-accent"
           />
           <span>
@@ -83,10 +103,16 @@ export function NotificationPreferences() {
           </span>
         </label>
       ))}
-      <p className="text-[10px] leading-4 text-soc-faint">
-        Preferences are stored only in this browser (localStorage) and affect in-app display only.
-        {saved ? " Saved." : ""}
+      <p className="text-[10px] leading-4 text-soc-faint" role="status">
+        Email delivery:{" "}
+        {prefs.email_globally_configured
+          ? "SMTP is configured by an administrator."
+          : prefs.email_globally_enabled
+            ? "enabled globally but SMTP settings are incomplete."
+            : "not configured (in-app notifications work fully)."}
+        {message ? ` ${message}` : ""}
       </p>
+      {canTestEmail ? <TestEmailButton /> : null}
     </div>
   );
 }

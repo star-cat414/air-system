@@ -44,6 +44,7 @@ from app.services.alert_ingestion.normalizer import (
 )
 from app.services.audit_service import record_audit_safely
 from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClient
+from app.services import notification_service
 from app.services.policy_engine.evaluator import evaluate_alert as evaluate_policies_for_alert
 from app.services.response_engine import engine as response_engine
 
@@ -173,6 +174,19 @@ def run_ingestion(
             # Commit per batch: completed pages survive a later upstream failure.
             session.commit()
 
+            # Phase 13: notify about newly inserted critical/high alerts.
+            # Best-effort and isolated: a notification failure can never roll
+            # back or stop ingestion (the batch is already committed).
+            if inserted_alerts:
+                try:
+                    notification_service.notify_alerts_created(
+                        session, inserted_alerts, settings=settings
+                    )
+                    session.commit()
+                except Exception:  # noqa: BLE001 - isolate notification failures
+                    session.rollback()
+                    logger.warning("Notification generation failed for ingested alerts.")
+
             # Phase 7: optionally evaluate newly inserted alerts. Failures are
             # recorded and never roll back or stop ingestion.
             if settings.policy_auto_evaluation_enabled and inserted_alerts:
@@ -220,6 +234,19 @@ def run_ingestion(
         stats.error_summary = _safe_error_summary(exc)
         stats.failed += max(0, stats.fetched - stats.processed - stats.invalid)
         _record_status(session, stats)
+        # Phase 13: a failed run is a verified integration failure — notify
+        # administrators (system:health). Best-effort; never masks the error.
+        try:
+            notification_service.notify_system_health(
+                session,
+                component="wazuh-alert-ingestion",
+                detail="A Wazuh alert ingestion run failed; check Wazuh Manager/Indexer connectivity.",
+                settings=settings,
+            )
+            session.commit()
+        except Exception:  # noqa: BLE001 - isolate notification failures
+            session.rollback()
+            logger.warning("Notification generation failed for ingestion failure.")
         logger.warning(
             "Alert ingestion failed (trigger=%s, category=%s, fetched=%s, inserted=%s).",
             trigger,

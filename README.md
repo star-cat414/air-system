@@ -4,14 +4,15 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 12 status:** Phases 3–11 plus SOC Reports & Security Analytics — range-synchronized
-> KPI cards and Recharts trends (alerts, incidents, responses, firewall activity) over a new
-> read-only `GET /api/reports/overview`, backend-generated CSV and PDF exports for seven report
-> types with formula-injection protection and row limits, audit-backed report history, and a
-> rebuilt Reports workspace. All figures come from PostgreSQL via FastAPI; nothing is fabricated.
+> **Phase 13 status:** Phases 3–12 plus the Notification Center — persisted in-app notifications
+> generated from real alert/incident/response/system events with idempotent dedupe and storm
+> caps, per-user server-side preferences, a polling header bell with toasts, a full
+> `/notifications` page, and optional administrator-configured email (disabled by default).
+> Notification failures never break ingestion, and opening a notification never executes a
+> response.
 >
-> Phase 12 is verified by backend tests, frontend lint/typecheck/build and a live export smoke
-> test. See [`docs/phase-12-verification-report.md`](docs/phase-12-verification-report.md),
+> Phase 13 is verified by backend tests, frontend lint/typecheck/build and a live smoke test.
+> See [`docs/phase-13-verification-report.md`](docs/phase-13-verification-report.md),
 > [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
 > [`docs/frontend-guide.md`](docs/frontend-guide.md).
 
@@ -111,7 +112,8 @@ automated-incident-response/
 │   ├── frontend-guide.md
 │   ├── phase-10-verification-report.md
 │   ├── phase-11-verification-report.md
-│   └── phase-12-verification-report.md
+│   ├── phase-12-verification-report.md
+│   └── phase-13-verification-report.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -326,7 +328,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–12 scope
+## Phase 3–13 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -418,6 +420,13 @@ backend-generated CSV (formula-injection-safe, 1,000-row cap) and PDF (ReportLab
 seven report types, audit-backed report history, and custom-range/severity/category filters
 (max 90 days). See `docs/phase-12-verification-report.md`.
 
+Phase 13 delivered: Notification Center — persisted per-user in-app notifications from real
+events (critical/high/repeated alerts, incident lifecycle, response approvals/executions/
+failures/expiry, verified ingestion failures), idempotent dedupe with storm caps, per-user
+server-side preferences with optional SMTP email (disabled by default, admin-configured),
+a polling header bell with toasts, and the `/notifications` page (migration `d4a6b8c3e5f7`).
+See `docs/phase-13-verification-report.md`.
+
 Not delivered: automated incident creation/correlation and Docker. Phase 5
 adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
 columns on `alerts`; Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle
@@ -425,7 +434,9 @@ status constraint and the append-only `incident_notes` table); Phase 7 adds `d7f
 (policy conditions/priority/versioning, decision-record fields on `response_actions`); Phase 8
 adds no migration; Phase 9 adds `e9a2f7c5d8b1` (approval/expiry fields, policy block duration,
 executing/unblock-pending statuses); Phase 11 adds `f8b3d9e2c6a4` (evidence/threat-indicator
-tables, note kind, lifecycle/severity check expansions); Phase 12 adds no migration. No existing
+tables, note kind, lifecycle/severity check expansions); Phase 12 adds no migration; Phase 13
+adds `d4a6b8c3e5f7` (`notifications` + `notification_preferences`, dedupe unique constraint and
+recipient indexes). No existing
 alert rows are modified or deleted.
 
 ## Manual remaining setup
@@ -471,4 +482,5 @@ alert rows are modified or deleted.
 - [Phase 10 verification report](docs/phase-10-verification-report.md)
 - [Phase 11 verification report](docs/phase-11-verification-report.md)
 - [Phase 12 verification report](docs/phase-12-verification-report.md)
+- [Phase 13 verification report](docs/phase-13-verification-report.md)
 - [Agent/coding rules](AGENTS.md)

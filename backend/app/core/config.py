@@ -112,6 +112,20 @@ class Settings(BaseSettings):
     response_default_block_seconds: int = Field(default=900, ge=60, le=86_400)
     response_expiration_poll_seconds: int = Field(default=60, ge=10, le=3600)
 
+    # Optional email notifications (Phase 13). Disabled by default; an
+    # administrator must explicitly enable it and provide complete SMTP
+    # settings in .env. Credentials stay server-side and are never exposed
+    # through the API. In-app notifications work fully without email.
+    email_enabled: bool = False
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
+    smtp_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+    email_max_attempts: int = Field(default=2, ge=1, le=5)
+
     @field_validator("api_prefix")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
@@ -310,6 +324,20 @@ class Settings(BaseSettings):
                     f"{label} is set, so its username and password must also be set."
                 )
         return self
+
+    @model_validator(mode="after")
+    def validate_email_config(self) -> "Settings":
+        if self.email_enabled and (not self.smtp_host.strip() or not self.smtp_from.strip()):
+            raise ValueError(
+                "EMAIL_ENABLED requires SMTP_HOST and SMTP_FROM to be configured."
+            )
+        return self
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(
+            self.email_enabled and self.smtp_host.strip() and self.smtp_from.strip()
+        )
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":

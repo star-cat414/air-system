@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, ShieldCheck } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, Search, Settings, ShieldCheck, X } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { findNavigationItem } from "@/components/navigation";
+import { notificationHref } from "@/lib/notification-links";
 import { logout } from "@/services/auth";
-import type { CurrentUser } from "@/types";
+import type { CurrentUser, NotificationItem } from "@/types";
 
 export interface HeaderNotification {
   id: string;
@@ -21,6 +22,9 @@ export interface HeaderNotifications {
   pendingApprovals: number;
   expiringSoon: number;
   recent: HeaderNotification[];
+  /** Phase 13: the signed-in user's own persisted notifications. */
+  myUnread?: number;
+  myRecent?: NotificationItem[];
 }
 
 interface HeaderProps {
@@ -51,8 +55,68 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
   const [bellOpen, setBellOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const roleLabel = ROLE_LABELS[user.roles[0]?.name ?? ""] ?? user.roles[0]?.name ?? "Member";
-  const badgeCount = (notifications?.pendingApprovals ?? 0) + (notifications?.expiringSoon ?? 0);
+  const legacyCount = (notifications?.pendingApprovals ?? 0) + (notifications?.expiringSoon ?? 0);
+  const [myUnread, setMyUnread] = useState<number | null>(notifications?.myUnread ?? null);
+  const [myRecent, setMyRecent] = useState<NotificationItem[]>(notifications?.myRecent ?? []);
+  const [toast, setToast] = useState<NotificationItem | null>(null);
+  const seenIds = useRef<Set<string>>(new Set((notifications?.myRecent ?? []).map((item) => item.id)));
+  const lastUnread = useRef<number>(notifications?.myUnread ?? 0);
+  const badgeCount = myUnread ?? legacyCount;
   const isDetail = Boolean(currentItem && pathname !== currentItem.href);
+
+  // Phase 13 controlled polling (20s, paused while the tab is hidden):
+  // refreshes the unread badge without reloading the dashboard and toasts
+  // only genuinely new critical/high notifications (seen-id guarded).
+  useEffect(() => {
+    let cancelled = false;
+    async function poll() {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const countResponse = await fetch("/api/notifications/unread-count", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!countResponse.ok || cancelled) return;
+        const payload = (await countResponse.json()) as { unread_count?: number };
+        const count = payload.unread_count ?? 0;
+        setMyUnread(count);
+        if (count > lastUnread.current) {
+          const listResponse = await fetch("/api/notifications?page_size=5", {
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          if (listResponse.ok && !cancelled) {
+            const list = (await listResponse.json()) as { items?: NotificationItem[] };
+            const items = list.items ?? [];
+            setMyRecent(items);
+            const fresh = items.find(
+              (item) =>
+                !seenIds.current.has(item.id) &&
+                (item.severity === "critical" || item.severity === "high"),
+            );
+            for (const item of items) seenIds.current.add(item.id);
+            if (fresh) setToast(fresh);
+          }
+        } else {
+          lastUnread.current = count;
+        }
+        if (!cancelled && count > lastUnread.current) lastUnread.current = count;
+      } catch {
+        // Backend temporarily unreachable: keep last known state, retry next poll.
+      }
+    }
+    const timer = window.setInterval(() => void poll(), 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -176,6 +240,24 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
                   ) : null}
                 </>
               ) : null}
+              {myRecent.length ? (
+                <ul className="mt-1 divide-y divide-soc-line/60" aria-label="Your latest notifications">
+                  {myRecent.slice(0, 5).map((item) => (
+                    <li key={item.id}>
+                      <Link href={notificationHref(item)} onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-white/5 hover:text-soc-text">
+                        <span className="flex items-center gap-2">
+                          <span className={`size-1.5 shrink-0 rounded-full ${item.severity === "critical" ? "bg-red-400" : item.severity === "high" ? "bg-orange-400" : "bg-soc-accent"}`} aria-hidden="true" />
+                          <span className="truncate font-medium text-soc-text">{item.title}</span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-[10px] text-soc-faint">{item.description}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <Link href="/notifications" onClick={() => setBellOpen(false)} className="block px-2 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-accent hover:text-soc-text">
+                Open notification center →
+              </Link>
               {notifications?.recent.length ? (
                 <ul className="mt-1 divide-y divide-soc-line/60">
                   {notifications.recent.slice(0, 5).map((item) => (
@@ -246,6 +328,31 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
           ) : null}
         </div>
       </div>
+      {toast ? (
+        <div
+          role="status"
+          className="soc-panel fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] p-3 shadow-2xl"
+        >
+          <div className="flex items-start gap-2">
+            <Bell className={`mt-0.5 size-4 shrink-0 ${toast.severity === "critical" ? "text-soc-red" : "text-orange-400"}`} aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-soc-text">{toast.title}</p>
+              <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-soc-muted">{toast.description}</p>
+              <Link href={notificationHref(toast)} onClick={() => setToast(null)} className="mt-1 inline-block text-[11px] font-medium text-soc-accent hover:text-soc-text">
+                View details →
+              </Link>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => setToast(null)}
+              className="shrink-0 rounded-md p-1 text-soc-muted transition hover:text-soc-text"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

@@ -51,6 +51,8 @@ EXPECTED_TABLES = {
     "incident_evidence",
     "incident_notes",
     "incidents",
+    "notification_preferences",
+    "notifications",
     "policies",
     "response_actions",
     "roles",

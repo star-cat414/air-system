@@ -10,6 +10,7 @@ from app.api.routes import (
     incidents,
     integrations,
     investigation,
+    notifications,
     policies,
     reports,
     response,
@@ -30,3 +31,4 @@ api_router.include_router(response.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(investigation.router)
 api_router.include_router(reports.router)
+api_router.include_router(notifications.router)

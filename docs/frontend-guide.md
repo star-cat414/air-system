@@ -68,6 +68,7 @@ palette colours readable on both themes.
 | `/system-health` | API/DB, Wazuh Manager/Indexer, SSH/UFW probes; Suricata/Nginx/CPU/memory/disk shown as Unknown (no probe exists) |
 | `/settings` | Profile, theme, browser-local notification preferences, API/response-mode status (secrets never shown) |
 | `/wazuh`, `/users` | Unchanged Phase 4/3 pages |
+| `/notifications` | Own notification center: category/read/severity filters, mark read/read-all/delete, entity deep links, pagination (Phase 13) |
 | `/ip-investigation` | Local-telemetry IP lookup: classification, counts, categories, alerts/incidents/responses, firewall status (Phase 11) |
 | `/threat-intel` | Local/manual indicators: filters, create/edit/delete, sync-from-alerts (Phase 11) |
 

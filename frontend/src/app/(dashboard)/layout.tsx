@@ -4,11 +4,13 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import type { HeaderNotifications } from "@/components/header";
 import { requireUser } from "@/lib/auth";
 import { getResponseStatus, listResponseActions } from "@/services/dashboard";
+import { listMyNotifications } from "@/services/notifications";
 
 async function buildNotifications(): Promise<HeaderNotifications> {
-  const [status, recent] = await Promise.all([
+  const [status, recent, mine] = await Promise.all([
     getResponseStatus(),
     listResponseActions({ page: 1, page_size: 5 }),
+    listMyNotifications({ page: 1, page_size: 5 }),
   ]);
   return {
     pendingApprovals: status?.pending_approvals ?? 0,
@@ -19,6 +21,8 @@ async function buildNotifications(): Promise<HeaderNotifications> {
       meta: String(action.created_at).replace("T", " ").slice(0, 16),
       href: "/response-history",
     })),
+    myUnread: mine?.unread_count ?? 0,
+    myRecent: mine?.items ?? [],
   };
 }
 

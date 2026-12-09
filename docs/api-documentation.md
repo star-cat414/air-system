@@ -105,3 +105,22 @@ Incident lifecycle additionally allows `contained` and explanation-required
 | `GET /reports/history` | `reports:read` | Generated-report history reconstructed from `report.generated` audit events (on-demand generation; no stored files) |
 
 No migration: Phase 12 is read-only aggregation over existing tables.
+
+## Notifications (Phase 13)
+| Endpoint | Auth | Description |
+|---|---|---|
+| `GET /notifications` | authenticated (own) | Own notifications; `category` (`alert|incident|response|system`), `read_status` (`all|read|unread`), `severity`, pagination; newest first |
+| `GET /notifications/unread-count` | authenticated (own) | `{unread_count}` |
+| `PATCH /notifications/{id}/read` | own only | Mark read (foreign id → identical 404) |
+| `POST /notifications/read-all` | own only | Mark all read; audit-logged |
+| `DELETE /notifications/{id}` | own only | Delete; audit-logged |
+| `GET /notification-preferences` | authenticated (own) | Own preferences + `email_globally_configured`/`email_globally_enabled` booleans (no SMTP secrets ever returned) |
+| `PUT /notification-preferences` | authenticated (own) | Partial update; audit-logged |
+| `POST /notifications/test-email` | `system:settings` | Send test email to the admin's own address; 422 when email unconfigured/failing |
+
+Generation events: `alert.new`/`alert.repeated_activity` (ingestion),
+`incident.created|assigned|severity_increased|contained|resolved|false_positive|status_changed`,
+`response.approval_required|approved|rejected|executed|failed|block_expired`,
+`system.health_failed` (verified ingestion failure only). Optional email is
+disabled unless `EMAIL_ENABLED=true` with SMTP settings in `backend/.env`
+(see `docs/phase-13-verification-report.md`). Migration `d4a6b8c3e5f7`.

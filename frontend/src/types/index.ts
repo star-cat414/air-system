@@ -716,3 +716,40 @@ export interface ReportHistoryListResponse {
   pages: number;
 }
 
+export interface NotificationItem {
+  id: string;
+  recipient_id: string;
+  event_type: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  related_entity_type: string | null;
+  related_entity_id: string | null;
+  read_at: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+  unread_count: number;
+}
+
+export interface NotificationPreferences {
+  user_id: string;
+  alert_critical: boolean;
+  alert_high: boolean;
+  incident_events: boolean;
+  response_approvals: boolean;
+  response_executions: boolean;
+  system_health: boolean;
+  email_enabled: boolean;
+  email_globally_configured: boolean;
+  email_globally_enabled: boolean;
+}
+

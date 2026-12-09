@@ -54,6 +54,7 @@ from app.schemas.incident import (
 from app.services.alert_ingestion.validator import validate_ip
 from app.services.alert_service import alert_to_summary
 from app.services.audit_service import record_audit
+from app.services import notification_service
 
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     IncidentStatus.NEW.value: frozenset({IncidentStatus.OPEN.value, IncidentStatus.INVESTIGATING.value, IncidentStatus.FALSE_POSITIVE.value}),
@@ -332,6 +333,10 @@ def create_incident(
         },
     )
     session.flush()
+    # Phase 13: best-effort notifications (savepoint-isolated; see service).
+    notification_service.notify_incident_created(session, incident, actor)
+    if incident.assigned_user_id is not None:
+        notification_service.notify_incident_assigned(session, incident, actor)
     return to_summary(incident, alert_count=len(alerts))
 
 
@@ -490,6 +495,10 @@ def update_incident(
             details=details,
         )
         session.flush()
+        if "severity" in changed and incident.severity != severity_from:
+            notification_service.notify_incident_severity_increased(
+                session, incident, actor, from_severity=severity_from
+            )
     return to_summary(incident)
 
 
@@ -568,6 +577,9 @@ def change_status(
         },
     )
     session.flush()
+    notification_service.notify_incident_status(
+        session, incident, actor, from_status=current, to_status=target_status
+    )
     return to_summary(incident)
 
 
@@ -600,6 +612,8 @@ def assign_incident(
         },
     )
     session.flush()
+    if assigned_user_id is not None:
+        notification_service.notify_incident_assigned(session, incident, actor)
     return to_summary(incident)
 
 

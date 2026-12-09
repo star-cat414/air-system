@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bell,
   BellRing,
   ClipboardList,
   Crosshair,
@@ -60,6 +61,12 @@ export const navigationSections: NavSection[] = [
         description: "Investigation and response workflow",
         icon: ShieldAlert,
         requiredPermissions: ["incidents:read"],
+      },
+      {
+        label: "Notifications",
+        href: "/notifications",
+        description: "Security and system notification center",
+        icon: Bell,
       },
       {
         label: "IP Investigation",

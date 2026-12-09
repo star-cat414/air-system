@@ -35,7 +35,8 @@ from app.schemas.response import (
     ResponseConfigRead,
     ResponseStatusRead,
 )
-from app.services import firewall_service
+from app.core.permissions import Permission
+from app.services import firewall_service, notification_service
 from app.services.audit_service import record_audit
 from app.services.policy_engine.conditions import protected_reason
 from app.services.response_engine.config_store import (
@@ -183,6 +184,9 @@ def _execute_intent(
             details={"target_ip": target_ip, "category": exc.category.value},
         )
         session.flush()
+        notification_service.notify_response_event(
+            session, row, kind="failed", actor=actor, settings=settings
+        )
         return row
     except BusinessRuleError as exc:
         row.execution_status = "failed"
@@ -196,6 +200,9 @@ def _execute_intent(
             details={"target_ip": target_ip, "category": "business_rule"},
         )
         session.flush()
+        notification_service.notify_response_event(
+            session, row, kind="failed", actor=actor, settings=settings
+        )
         return row
 
     details["executed_action_id"] = str(result.action_id) if result.action_id else None
@@ -224,6 +231,10 @@ def _execute_intent(
         details={"target_ip": target_ip, "intent": intent, "executed_action_id": details["executed_action_id"]},
     )
     session.flush()
+    if row.execution_status == "succeeded":
+        notification_service.notify_response_event(
+            session, row, kind="executed", actor=actor, settings=settings
+        )
     return row
 
 
@@ -280,6 +291,9 @@ def apply_decision(
         row.execution_status = "pending_approval"
         row.evaluation_details = details
         session.flush()
+        notification_service.notify_response_event(
+            session, row, kind="approval_required", actor=actor, settings=settings
+        )
         return row
 
     # AUTO_BLOCK with no policy-level approval requirement.
@@ -320,6 +334,9 @@ def approve_decision(
         ip_address=ip_address, details={"decision_type": row.decision_type},
     )
     session.flush()
+    notification_service.notify_response_event(
+        session, row, kind="approved", actor=actor, settings=settings
+    )
 
     intent = _intended_action(row)
     config = get_config(session)
@@ -361,6 +378,9 @@ def reject_decision(
         ip_address=ip_address, details={"decision_type": row.decision_type},
     )
     session.flush()
+    notification_service.notify_response_event(
+        session, row, kind="rejected", actor=actor, settings=None
+    )
     return row
 
 
@@ -417,6 +437,20 @@ def expire_blocks(
             continue
         if outcome.executed:
             result["succeeded"] += 1
+            notification_service.notify_safely(
+                session,
+                settings=settings,
+                event_type="response.block_expired",
+                category="response",
+                severity="medium",
+                title=f"Temporary firewall block expired for {record.ip_address}",
+                description="A project-managed temporary block expired and was removed.",
+                dedupe_key=f"blocked-ip:{record.id}:expired",
+                related_entity_type="blocked_ip",
+                related_entity_id=str(record.id),
+                permission=Permission.FIREWALL_READ,
+                exclude_user_ids=[actor.id] if actor is not None else [],
+            )
         else:
             result["failed"] += 1
     session.flush()
