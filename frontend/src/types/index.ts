@@ -158,3 +158,79 @@ export interface WazuhSyncStats {
   duration_ms: number;
   completed_at: string;
 }
+
+export interface StoredAlertSummary {
+  id: string;
+  wazuh_alert_id: string | null;
+  rule_id: string;
+  rule_level: number;
+  severity: WazuhSeverity;
+  rule_description: string;
+  source_ip: string | null;
+  destination_ip: string | null;
+  source_port: number | null;
+  destination_port: number | null;
+  protocol: string | null;
+  agent_name: string | null;
+  manager_name: string | null;
+  decoder_name: string | null;
+  source_type: string | null;
+  alert_category: string | null;
+  rule_groups: string[];
+  http_method: string | null;
+  http_status_code: number | null;
+  request_path: string | null;
+  status: string;
+  alert_timestamp: string;
+  created_at: string;
+}
+
+export interface StoredAlertDetail extends StoredAlertSummary {
+  raw_alert: Record<string, unknown>;
+}
+
+export interface AlertListResponse {
+  items: StoredAlertSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+  severity_counts: Record<string, number>;
+}
+
+export interface IngestionResult {
+  status: "completed" | "failed";
+  trigger: string;
+  fetched: number;
+  processed: number;
+  inserted: number;
+  duplicates: number;
+  invalid: number;
+  failed: number;
+  pages: number;
+  window_start: string;
+  window_end: string;
+  duration_ms: number;
+  started_at: string;
+  completed_at: string | null;
+  error_summary: string | null;
+}
+
+export interface IngestionStatus {
+  running: boolean;
+  status: string | null;
+  trigger: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  last_successful_sync_at: string | null;
+  fetched: number | null;
+  processed: number | null;
+  inserted: number | null;
+  duplicates: number | null;
+  invalid: number | null;
+  failed: number | null;
+  pages: number | null;
+  window_start: string | null;
+  window_end: string | null;
+  error_summary: string | null;
+}

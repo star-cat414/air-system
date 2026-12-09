@@ -40,6 +40,14 @@ class NormalizedAlert:
     decoder_name: str | None = None
     rule_groups: list[str] = field(default_factory=list)
     index: str | None = None
+    # Phase 5 source-specific derivations. Everything remains available in
+    # ``raw_alert``; these typed fields only mirror values that are useful for
+    # querying and display.
+    source_type: str | None = None
+    alert_category: str | None = None
+    http_method: str | None = None
+    http_status_code: int | None = None
+    request_path: str | None = None
 
 
 def normalize_wazuh_alert(hit: dict[str, Any]) -> NormalizedAlert:
@@ -81,6 +89,9 @@ def normalize_wazuh_alert(hit: dict[str, Any]) -> NormalizedAlert:
     groups = rule.get("groups")
     rule_groups = [str(group) for group in groups] if isinstance(groups, list) else []
 
+    decoder_name = _optional_text(decoder.get("name"))
+    nested_alert = _nested_dict(data, "alert") or _nested_dict(source, "alert")
+
     return NormalizedAlert(
         wazuh_alert_id=alert_id,
         rule_id=rule_id[:64],
@@ -88,21 +99,64 @@ def normalize_wazuh_alert(hit: dict[str, Any]) -> NormalizedAlert:
         rule_description=rule_description,
         alert_timestamp=timestamp,
         raw_alert=copy.deepcopy(source),
-        source_ip=_valid_ip(_first(data, ("srcip", "src_ip", "srcIp", "src"))),
+        source_ip=_valid_ip(
+            _first_multi(
+                (data, nested_alert, source),
+                ("srcip", "src_ip", "srcIp", "src"),
+            )
+        ),
         destination_ip=_valid_ip(
-            _first(data, ("dstip", "dst_ip", "dstIp", "dst"))
+            _first_multi(
+                (data, nested_alert, source),
+                ("dstip", "dst_ip", "dstIp", "dst", "dest_ip", "destination_ip"),
+            )
         ),
-        source_port=_valid_port(_first(data, ("srcport", "src_port", "sport"))),
+        source_port=_valid_port(
+            _first_multi((data, nested_alert, source), ("srcport", "src_port", "sport"))
+        ),
         destination_port=_valid_port(
-            _first(data, ("dstport", "dst_port", "dport"))
+            _first_multi(
+                (data, nested_alert, source),
+                ("dstport", "dst_port", "dport", "dest_port", "destination_port"),
+            )
         ),
-        protocol=_valid_protocol(_first(data, ("protocol", "proto", "app_protocol"))),
+        protocol=_valid_protocol(
+            _first_multi(
+                (data, nested_alert, source),
+                ("protocol", "proto", "app_protocol"),
+            )
+        ),
         agent_id=_optional_text(agent.get("id")),
         agent_name=_optional_text(agent.get("name")),
         manager_name=_optional_text(manager.get("name")),
-        decoder_name=_optional_text(decoder.get("name")),
+        decoder_name=decoder_name,
         rule_groups=rule_groups,
         index=_optional_text(hit.get("_index")),
+        source_type=_detect_source_type(decoder_name, rule_groups, nested_alert),
+        alert_category=_optional_text(
+            _first_multi(
+                (nested_alert, data),
+                ("category", "alert_category", "classification"),
+            )
+        ),
+        http_method=_valid_http_method(
+            _first_multi(
+                (data, nested_alert),
+                ("http_method", "request_method", "httpMethod", "method"),
+            )
+        ),
+        http_status_code=_valid_http_status(
+            _first_multi(
+                (data, nested_alert),
+                ("http_status", "http_status_code", "status_code", "status"),
+            )
+        ),
+        request_path=_request_path_value(
+            _first_multi(
+                (data, nested_alert),
+                ("url", "request_path", "request_uri", "path", "uri"),
+            )
+        ),
     )
 
 
@@ -140,6 +194,11 @@ def alert_to_dto(
         "decoder_name": alert.decoder_name,
         "rule_groups": alert.rule_groups,
     }
+    data["source_type"] = alert.source_type
+    data["alert_category"] = alert.alert_category
+    data["http_method"] = alert.http_method
+    data["http_status_code"] = alert.http_status_code
+    data["request_path"] = alert.request_path
     if include_raw:
         data["raw_alert"] = alert.raw_alert
     return data
@@ -167,6 +226,70 @@ def _first(data: dict[str, Any], keys: tuple[str, ...]) -> Any:
     return None
 
 
+def _first_multi(
+    sources: tuple[dict[str, Any] | None, ...], keys: tuple[str, ...]
+) -> Any:
+    """Return the first non-empty value across candidate objects, in order."""
+
+    for candidate in sources:
+        if not isinstance(candidate, dict):
+            continue
+        value = _first(candidate, keys)
+        if value is not None:
+            return value
+    return None
+
+
+def _nested_dict(parent: dict[str, Any], key: str) -> dict[str, Any] | None:
+    value = parent.get(key)
+    return value if isinstance(value, dict) else None
+
+
+def _detect_source_type(
+    decoder_name: str | None,
+    rule_groups: list[str],
+    nested_alert: dict[str, Any] | None,
+) -> str:
+    decoder = (decoder_name or "").lower()
+    groups = {str(group).strip().lower() for group in rule_groups}
+    has_suricata_signature = bool(
+        isinstance(nested_alert, dict)
+        and _optional_text(nested_alert.get("signature")) is not None
+    )
+    if "suricata" in decoder or "suricata" in groups or has_suricata_signature:
+        return "suricata"
+    if "nginx" in decoder or "nginx" in groups:
+        return "nginx"
+    if decoder or groups:
+        return "wazuh"
+    return "unknown"
+
+
+def _valid_http_method(value: Any) -> str | None:
+    text = _optional_text(value)
+    if text is None:
+        return None
+    method = text.upper()
+    if not re.fullmatch(r"[A-Z]{1,16}", method):
+        return None
+    return method
+
+
+def _valid_http_status(value: Any) -> int | None:
+    if value is None:
+        return None
+    try:
+        status = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return status if 100 <= status <= 599 else None
+
+
+def _request_path_value(value: Any) -> str | None:
+    text = _optional_text(value)
+    return text[:1024] if text is not None else None
+
+
 def _valid_ip(value: Any) -> str | None:
     if value is None:
         return None
@@ -183,7 +306,7 @@ def _valid_port(value: Any) -> int | None:
         port = int(str(value).strip())
     except (TypeError, ValueError):
         return None
-    return port if 0 <= port <= 65535 else None
+    return port if 1 <= port <= 65535 else None
 
 
 def _valid_protocol(value: Any) -> str | None:

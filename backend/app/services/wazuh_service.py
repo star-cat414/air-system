@@ -12,8 +12,6 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -37,7 +35,6 @@ from app.integrations.wazuh.normalization import (
     alert_to_dto,
     normalize_wazuh_alert,
 )
-from app.models.alert import Alert
 from app.schemas.wazuh import (
     WazuhAgent,
     WazuhAgentList,
@@ -50,10 +47,13 @@ from app.schemas.wazuh import (
     WazuhSyncRequest,
     WazuhSyncStats,
 )
+from app.services.alert_ingestion.ingestion_service import INGESTION_LOCK, run_ingestion
 
 logger = logging.getLogger("air.wazuh.service")
 
-_SYNC_LOCK = threading.Lock()
+# Shared with the Phase 5 ingestion pipeline so manual sync, manual ingest and
+# the background scheduler can never overlap within one API process.
+_SYNC_LOCK = INGESTION_LOCK
 _STATE_LOCK = threading.Lock()
 _LAST_SYNC_AT: datetime | None = None
 _LAST_SYNC_STATUS: str | None = None
@@ -279,200 +279,46 @@ def sync_wazuh_alerts(
     indexer_client: WazuhIndexerClient,
     request: WazuhSyncRequest | None = None,
     settings: Settings | None = None,
+    trigger: str = "manual",
 ) -> WazuhSyncStats:
-    """Fetch recent Wazuh alerts and insert new normalized rows.
+    """Synchronize Wazuh alerts via the shared Phase 5 ingestion pipeline.
 
-    Existing alerts are never deleted or rewritten, so analyst triage state is preserved.
-    Deduplication uses ``alerts.wazuh_alert_id``. Only one synchronization run is allowed
-    per API process at a time.
+    Existing alerts are never deleted or rewritten, so analyst triage state is
+    preserved. Deduplication uses ``alerts.wazuh_alert_id`` and only one run is
+    allowed per API process at a time (the shared ingestion lock).
     """
 
     settings = settings or get_settings()
     if not settings.wazuh_indexer_configured:
         raise not_configured("Indexer")
 
-    if not _SYNC_LOCK.acquire(blocking=False):
-        raise ConflictError("A Wazuh alert synchronization is already running.")
-
     _set_sync_state(status="running")
-    started = time.perf_counter()
     try:
-        stats = _run_sync(
+        stats = run_ingestion(
             session,
             indexer_client=indexer_client,
             request=request,
             settings=settings,
+            trigger=trigger,
         )
+    except ConflictError:
+        raise
     except Exception:
         _set_sync_state(status="failed")
-        session.rollback()
         raise
-    finally:
-        _SYNC_LOCK.release()
 
     _set_sync_state(status="completed", at=stats.completed_at)
-    return stats
-
-
-def _run_sync(
-    session: Session,
-    *,
-    indexer_client: WazuhIndexerClient,
-    request: WazuhSyncRequest | None,
-    settings: Settings,
-) -> WazuhSyncStats:
-    now = datetime.now(UTC)
-    if request is not None and request.since is not None and request.until is not None:
-        since, until = normalize_time_window(
-            request.since,
-            request.until,
-            max_window_hours=settings.wazuh_sync_max_window_hours,
-        )
-    else:
-        lookback = (
-            request.lookback_minutes
-            if request is not None and request.lookback_minutes is not None
-            else settings.wazuh_sync_lookback_minutes
-        )
-        since, until = default_window(lookback_minutes=lookback, now=now)
-        since, until = normalize_time_window(
-            since,
-            until,
-            max_window_hours=settings.wazuh_sync_max_window_hours,
-        )
-
-    max_alerts = (
-        request.max_alerts
-        if request is not None and request.max_alerts is not None
-        else settings.wazuh_max_alerts_per_sync
-    )
-    page_size = min(settings.wazuh_sync_page_size, max_alerts)
-
-    fetched = created = duplicates = skipped_invalid = pages = 0
-    offset = 0
-    started = time.perf_counter()
-
-    try:
-        while fetched < max_alerts:
-            remaining = max_alerts - fetched
-            total, hits = indexer_client.search_alerts(
-                since=since,
-                until=until,
-                limit=min(page_size, remaining),
-                offset=offset,
-                sort_order="desc",
-            )
-            if not hits:
-                break
-
-            pages += 1
-            fetched += len(hits)
-            offset += len(hits)
-
-            normalized: list[NormalizedAlert] = []
-            for hit in hits:
-                try:
-                    normalized.append(normalize_wazuh_alert(hit))
-                except InvalidWazuhAlert:
-                    skipped_invalid += 1
-
-            created_now, duplicate_count = _insert_new_alerts(session, normalized)
-            created += created_now
-            duplicates += duplicate_count
-
-            if len(hits) < page_size or offset >= total:
-                break
-    except WazuhError:
-        raise
-    except SQLAlchemyError:
-        logger.warning("Wazuh synchronization failed while writing to PostgreSQL.")
-        raise
-    except Exception:
-        logger.exception("Unexpected Wazuh synchronization failure.")
-        raise
-
-    session.commit()
-    completed_at = datetime.now(UTC)
     return WazuhSyncStats(
-        fetched=fetched,
-        created=created,
-        duplicates=duplicates,
-        skipped_invalid=skipped_invalid,
-        pages=pages,
-        window_start=since,
-        window_end=until,
-        duration_ms=_elapsed_ms(started),
-        completed_at=completed_at,
+        fetched=stats.fetched,
+        created=stats.inserted,
+        duplicates=stats.duplicates,
+        skipped_invalid=stats.invalid,
+        pages=stats.pages,
+        window_start=stats.window_start,
+        window_end=stats.window_end,
+        duration_ms=stats.duration_ms,
+        completed_at=stats.completed_at or datetime.now(UTC),
     )
-
-
-def _insert_new_alerts(
-    session: Session,
-    normalized: list[NormalizedAlert],
-) -> tuple[int, int]:
-    if not normalized:
-        return 0, 0
-
-    identifiers = [alert.wazuh_alert_id for alert in normalized]
-    existing = set(
-        session.scalars(
-            select(Alert.wazuh_alert_id).where(Alert.wazuh_alert_id.in_(identifiers))
-        ).all()
-    )
-
-    selected: list[NormalizedAlert] = []
-    duplicates = 0
-    for alert in normalized:
-        if alert.wazuh_alert_id in existing:
-            duplicates += 1
-            continue
-        existing.add(alert.wazuh_alert_id)
-        selected.append(alert)
-
-    if not selected:
-        return 0, duplicates
-
-    try:
-        with session.begin_nested():
-            session.add_all([_to_model(alert) for alert in selected])
-            session.flush()
-        return len(selected), duplicates
-    except IntegrityError:
-        # A concurrent process inserted one of these IDs. The savepoint was rolled
-        # back; retry individually so the remaining alerts still persist.
-        logger.info("Wazuh alert insert conflict; retrying the batch per alert.")
-
-    inserted = 0
-    for alert in selected:
-        try:
-            with session.begin_nested():
-                session.add(_to_model(alert))
-                session.flush()
-            inserted += 1
-        except IntegrityError:
-            duplicates += 1
-    return inserted, duplicates
-
-
-def _to_model(alert: NormalizedAlert) -> Alert:
-    return Alert(
-        wazuh_alert_id=alert.wazuh_alert_id,
-        rule_id=alert.rule_id,
-        rule_level=alert.rule_level,
-        rule_description=alert.rule_description,
-        source_ip=alert.source_ip,
-        destination_ip=alert.destination_ip,
-        source_port=alert.source_port,
-        destination_port=alert.destination_port,
-        protocol=alert.protocol,
-        agent_name=alert.agent_name,
-        manager_name=alert.manager_name,
-        decoder_name=alert.decoder_name,
-        alert_timestamp=alert.alert_timestamp,
-        raw_alert=alert.raw_alert,
-        status="new",
-    )
-
 
 def _elapsed_ms(started: float) -> float:
     return round((time.perf_counter() - started) * 1000, 2)

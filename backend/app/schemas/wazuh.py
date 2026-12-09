@@ -78,6 +78,11 @@ class WazuhAlertSummary(BaseModel):
     manager_name: str | None = None
     decoder_name: str | None = None
     rule_groups: list[str] = Field(default_factory=list)
+    source_type: str | None = None
+    alert_category: str | None = None
+    http_method: str | None = None
+    http_status_code: int | None = None
+    request_path: str | None = None
 
 
 class WazuhAlertDetail(WazuhAlertSummary):

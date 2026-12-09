@@ -4,16 +4,18 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 4 status:** Phase 3 authentication/RBAC plus a read-only Wazuh integration — Manager
-> and Indexer clients, health/agent/alert endpoints, normalized alert synchronization into
-> PostgreSQL, and a protected Next.js monitoring page. Background sync is opt-in and
+> **Phase 5 status:** the Phase 4 Wazuh integration plus a reliable alert ingestion pipeline —
+> validate, normalize (Suricata/Nginx/generic), deduplicate, store in PostgreSQL with raw JSON
+> preserved, persisted ingestion statistics, stored-alert APIs (`/api/alerts`), opt-in scheduled
+> ingestion, and a protected Next.js SOC Alerts page. Background ingestion is opt-in and
 > single-process. Firewall execution, automated response, the policy engine and reports remain
 > intentionally unimplemented and are labelled as future work.
 >
-> The Wazuh integration was verified with mocked APIs and a disposable PostgreSQL database; it
-> has **not** been validated against a live Wazuh deployment from this repository. See
+> Phase 5 is verified by automated tests with mocked Wazuh responses against a disposable
+> PostgreSQL database. See [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md)
+> for the pipeline, endpoints and scheduling, and
 > [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for the required connectivity and
-> certificate checks before claiming live integration.
+> certificate checks before claiming live ingestion.
 
 ## Stack
 
@@ -41,7 +43,7 @@ Next.js SOC console (Windows)
 FastAPI control plane (Windows) ──► PostgreSQL (Windows)
   │
   ├── Wazuh Manager API :55000        (Phase 4 · read-only)
-  ├── Wazuh Indexer API :9200         (Phase 4 · read-only alert sync)
+  ├── Wazuh Indexer API :9200         (Phase 5 · alert ingestion)
   └── Restricted SSH firewall helper  (later phase)
             │
             ▼
@@ -70,7 +72,7 @@ automated-incident-response/
 │   │   ├── integrations/      # Wazuh Manager/Indexer clients (Phase 4)
 │   │   ├── models/            # SQLAlchemy 2.x domain models
 │   │   ├── schemas/           # Pydantic v2 contracts
-│   │   ├── services/          # application logic
+│   │   ├── services/          # application logic incl. alert_ingestion/ (Phase 5)
 │   │   ├── utils/             # shared helpers
 │   │   └── main.py            # FastAPI entry point
 │   ├── alembic/               # migration environment and versions
@@ -98,7 +100,8 @@ automated-incident-response/
 │   ├── database-setup.md
 │   ├── development.md
 │   ├── phase-1.md
-│   └── wazuh-integration.md
+│   ├── wazuh-integration.md
+│   └── alert-ingestion-and-normalization.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -313,7 +316,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3 and Phase 4 scope
+## Phase 3, Phase 4 and Phase 5 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -328,22 +331,39 @@ retries, safe error categories), `wazuh:read` / `wazuh:sync` permissions, health
 opt-in single-process background scheduler, a protected Next.js Wazuh monitoring page, and
 mocked-API + PostgreSQL-backed tests.
 
+Phase 5 delivered: a reusable ingestion pipeline (`app/services/alert_ingestion/`) that fetches
+paged documents from the existing Indexer client, validates and normalizes them (generic Wazuh,
+Suricata and Nginx field mappings, IPv4/IPv6 and port validation, UTC timestamps), deduplicates
+by stable document ID with a documented fingerprint fallback, inserts per-batch into the existing
+`alerts` table with the raw JSON preserved, and persists run statistics in `system_status`.
+Stored alerts are exposed via `GET /api/alerts` (+ detail), `POST /api/alerts/ingest` and
+`GET /api/alerts/ingestion/status` under the existing RBAC permissions; the Phase 4 sync endpoint
+now runs the same pipeline. The Next.js `/alerts` page shows summary cards, filters, a paginated
+table, alert detail with raw JSON, and ingestion status. See
+[`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md).
+
 Not delivered: firewall/SSH command execution, automated blocking, the policy engine,
-incident lifecycle UI, report generation and Docker. Phase 4 adds no database migration because
-the existing `alerts` table already had a unique `wazuh_alert_id`.
+incident lifecycle UI, report generation and Docker. Phase 5 adds one additive Alembic migration
+(`a1c5e7f9b2d4`) with optional nullable source-specific columns on `alerts`; no existing alert
+rows are modified or deleted.
 
 ## Manual remaining setup
 
 1. Create the `automated_incident_response` database and `air_user` role (see
    [`docs/database-setup.md`](docs/database-setup.md)).
 2. Set `DATABASE_URL` and a generated `JWT_SECRET_KEY` in `backend/.env`.
-3. Run `python -m alembic upgrade head` to apply the Phase 2 and Phase 3 migrations
-   (Phase 4 needs no new migration).
+3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3 and Phase 5 migrations
+   (Phase 5 only adds nullable columns; approve the development-database upgrade explicitly —
+   the test suite applies migrations to the disposable `_test` database automatically).
 4. Run `python -m app.cli.create_admin` to create the first administrator.
 5. Restart the backend and confirm `/api/system/database-health` reports `connected`.
 6. Set the `WAZUH_*` variables in `backend/.env`, install/point to the Wazuh CA, and run the
    Windows→Ubuntu connectivity checks in [`docs/wazuh-integration.md`](docs/wazuh-integration.md).
-7. Confirm `/api/integrations/wazuh/health` reports `ok`, then optionally test a manual sync.
+7. Confirm `/api/integrations/wazuh/health` reports `ok`, then optionally test manual ingestion
+   with `POST /api/alerts/ingest` (Administrator/Operator) and check
+   `GET /api/alerts/ingestion/status`. Ingestion instructions, scheduling variables and error
+   handling are documented in
+   [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md).
 8. Optionally create a disposable `_test` database for integration tests.
 
 ## Documentation
@@ -355,4 +375,5 @@ the existing `alerts` table already had a unique `wazuh_alert_id`.
 - [Local development](docs/development.md)
 - [Phase 1 checklist](docs/phase-1.md)
 - [Wazuh integration and connectivity checks](docs/wazuh-integration.md)
+- [Alert ingestion and normalization](docs/alert-ingestion-and-normalization.md)
 - [Agent/coding rules](AGENTS.md)

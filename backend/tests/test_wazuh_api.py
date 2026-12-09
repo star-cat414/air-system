@@ -25,7 +25,7 @@ from app.core.security import create_access_token, hash_password
 from app.db.init_db import seed_default_roles
 from app.db.session import get_db
 from app.integrations.wazuh.exceptions import WazuhError, WazuhErrorCategory
-from app.models import Alert, AuditLog, User
+from app.models import Alert, AuditLog, SystemStatus, User
 from app.models.role import Role
 from app.schemas.wazuh import WazuhConnectionStatus
 from app.services import wazuh_service
@@ -515,9 +515,11 @@ def test_sync_persists_alerts_dedupes_and_preserves_triage_state(
     assert audit is not None
 
 
-def test_sync_rolls_back_and_releases_the_lock_on_upstream_failure(
+def test_sync_keeps_committed_batches_and_releases_lock_on_upstream_failure(
     db_session: Session,
 ) -> None:
+    # Phase 5 semantics: ingestion commits per fetched page, so a failure on a
+    # later page keeps earlier batches, records a failed run, and frees the lock.
     settings = fake_settings(
         wazuh_sync_page_size=1,
         wazuh_max_alerts_per_sync=10,
@@ -531,7 +533,17 @@ def test_sync_rolls_back_and_releases_the_lock_on_upstream_failure(
             settings=settings,
         )
 
-    assert db_session.scalar(select(func.count()).select_from(Alert)) == 0
+    db_session.expire_all()
+    assert db_session.scalar(select(func.count()).select_from(Alert)) == 1
+
+    status = db_session.scalar(
+        select(SystemStatus).where(SystemStatus.component_name == "wazuh-alert-ingestion")
+    )
+    assert status is not None
+    assert status.details is not None
+    assert status.details["status"] == "failed"
+    assert status.details["inserted"] == 1
+
     # The process lock must be available again for the next run.
     assert wazuh_service._SYNC_LOCK.acquire(blocking=False) is True
     wazuh_service._SYNC_LOCK.release()

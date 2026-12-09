@@ -41,6 +41,7 @@ def _sync_once() -> None:
                 stats = wazuh_service.sync_wazuh_alerts(
                     session,
                     indexer_client=client,
+                    trigger="scheduled",
                 )
         except ConflictError:
             logger.info("Skipped scheduled Wazuh sync because another run is active.")

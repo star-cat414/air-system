@@ -19,10 +19,10 @@ logger = logging.getLogger("air.app")
 API_DESCRIPTION = """
 Central control-plane API for the Automated Incident Response System.
 
-**Phase 4 scope:** the Phase 3 control plane plus read-only Wazuh Manager and Indexer
-integration, normalized alert synchronization into PostgreSQL, and authenticated Wazuh
-monitoring endpoints. Firewall execution and automated response remain intentionally
-disabled.
+**Phase 5 scope:** the Phase 4 control plane plus a reliable alert ingestion pipeline
+(validate, normalize, deduplicate, store), persisted ingestion statistics, locally stored
+alert APIs, scheduled/manual ingestion, and the SOC Alerts dashboard. Firewall execution
+and automated response remain intentionally disabled.
 """
 
 OPENAPI_TAGS = [
@@ -43,6 +43,13 @@ OPENAPI_TAGS = [
         "description": (
             "Authenticated read-only Wazuh Manager and Indexer monitoring, alert search "
             "and controlled alert synchronization."
+        ),
+    },
+    {
+        "name": "alerts",
+        "description": (
+            "Locally stored normalized alerts, filtering, manual ingestion and "
+            "persisted ingestion status."
         ),
     },
 ]

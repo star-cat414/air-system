@@ -53,12 +53,17 @@ class Alert(Base):
             "status IN ('new', 'acknowledged', 'triaged', 'closed', 'false_positive')",
             name="status_valid",
         ),
+        CheckConstraint(
+            "http_status_code IS NULL OR http_status_code BETWEEN 100 AND 599",
+            name="http_status_code_range",
+        ),
         Index("ix_alerts_alert_timestamp", "alert_timestamp"),
         Index("ix_alerts_rule_level", "rule_level"),
         Index("ix_alerts_source_ip", "source_ip"),
         Index("ix_alerts_destination_ip", "destination_ip"),
         Index("ix_alerts_status", "status"),
         Index("ix_alerts_decoder_name", "decoder_name"),
+        Index("ix_alerts_source_type", "source_type"),
         Index("ix_alerts_raw_alert_gin", "raw_alert", postgresql_using="gin"),
     )
 
@@ -94,6 +99,15 @@ class Alert(Base):
         default=dict,
         server_default=text("'{}'::jsonb"),
     )
+    # Phase 5: optional source-specific derivations. All are nullable so rows
+    # ingested before this migration (and alerts lacking these fields) remain valid.
+    # The complete original document is still preserved in ``raw_alert``.
+    source_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    alert_category: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    rule_groups: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    http_method: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    http_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    request_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
         String(32),
         nullable=False,
