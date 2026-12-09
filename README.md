@@ -4,20 +4,18 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 7 status:** Phases 3–6 plus a decision-only policy engine — declarative validated
-> conditions (rule level/IDs, source/destination IP & CIDR, protocol, source type/category,
-> repeated-alert thresholds, incident context), deterministic priority/conflict handling with
-> full explanations, protected-IP safety suppression, approval-required decisions, optional
-> auto-evaluation of newly ingested alerts, and a protected Next.js Policies workspace.
-> Recommendations are recorded dry-run and **never executed**; firewall execution, automated
-> blocking, the policy *execution* engine and reports remain later phases.
+> **Phase 9 status:** Phases 3–8 plus the automated incident response engine — Phase 7 policy
+> decisions applied under explicit response modes (`dry_run` by default, `approval_required`, or
+> administrator-enabled `auto_block`), execution only through the verified Phase 8 SSH/helper
+> path with every gate passing, temporary blocks with automatic verified expiration/unblock,
+> complete response/audit history, and `/api/response/*` management endpoints. AUTO_BLOCK is
+> never enabled automatically and every safety failure fails closed.
 >
-> Phase 7 is verified by automated tests against a disposable PostgreSQL database. See
-> [`docs/policy-engine.md`](docs/policy-engine.md) for conditions, conflict rules, IP safety,
-> endpoints and scheduling; [`docs/incident-management.md`](docs/incident-management.md) for
-> incidents; [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md)
-> for the alert pipeline; and [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for Wazuh
-> connectivity/certificate checks.
+> Phase 9 is verified by automated tests with mocked firewall integrations (no real UFW change)
+> and a live dry-run-mode check. See [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md),
+> [`docs/response-policy-guide.md`](docs/response-policy-guide.md) and
+> [`docs/phase-9-verification-report.md`](docs/phase-9-verification-report.md);
+> [`docs/ubuntu-firewall-integration.md`](docs/ubuntu-firewall-integration.md) for the SSH/helper layer.
 
 ## Stack
 
@@ -105,7 +103,13 @@ automated-incident-response/
 │   ├── wazuh-integration.md
 │   ├── alert-ingestion-and-normalization.md
 │   ├── incident-management.md
-│   └── policy-engine.md
+│   ├── policy-engine.md
+│   ├── ubuntu-firewall-integration.md
+│   ├── automated-response-workflow.md
+│   ├── response-policy-guide.md
+│   ├── api-documentation.md
+│   ├── testing-plan.md
+│   └── phase-9-verification-report.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -320,7 +324,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–7 scope
+## Phase 3–9 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -366,22 +370,43 @@ never executed), evaluation listing/detail APIs, optional auto-evaluation of new
 alerts (`POLICY_AUTO_EVALUATION_ENABLED`), and the Next.js Policies workspace. See
 [`docs/policy-engine.md`](docs/policy-engine.md).
 
-Not delivered: firewall/SSH command execution, automated blocking/unblocking execution,
-automated incident creation/correlation, report generation and Docker. Phase 5 adds one additive
-Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific columns on `alerts`;
-Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle status constraint and
-the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508` (policy conditions/priority/
-versioning, decision-record fields on `response_actions`). No existing alert rows are modified
-or deleted.
+Phase 8 delivered: secure SSH integration (Paramiko, key-only auth, strict known-hosts
+verification, timeouts) to the verified restricted helper
+(`/usr/local/sbin/ir-ufw-helper`, JSON stdin/stdout, `status|block|unblock` only), health/status/
+rules/blocked-IP/action endpoints under `firewall:read`/`firewall:execute` RBAC, manual
+block/unblock with strict IP validation, protected-IP/CIDR refusal, meaningful-reason
+requirement, idempotency, post-change UFW verification, dual dry-run switches (backend +
+helper) defaulting to simulation, `BlockedIP`/`ResponseAction`/audit recording, and the Next.js
+Firewall workspace. No migration was needed (existing models suffice) and no automatic
+incident-triggered response exists yet. See [`docs/ubuntu-firewall-integration.md`](docs/ubuntu-firewall-integration.md).
+
+Phase 9 delivered: the automated response engine on top of Phases 5/7/8 — persisted response
+modes (always starting at `dry_run`; `auto_block` only via explicit administrator action and
+still subject to policy approvals, protected-IP checks and both Phase 8 dry-run env/helper
+gates), approve/reject execution orchestration, temporary blocks with per-policy/default
+durations, a scheduler-driven verified expiration sweep with retry backoff, `/api/response/*`
+status/config/actions/expiring-blocks endpoints, and complete audit history. See
+[`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
+[`docs/response-policy-guide.md`](docs/response-policy-guide.md).
+
+Not delivered: automated incident creation/correlation, report generation and Docker. Phase 5
+adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
+columns on `alerts`; Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle
+status constraint and the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508`
+(policy conditions/priority/versioning, decision-record fields on `response_actions`); Phase 8
+adds no migration; Phase 9 adds `e9a2f7c5d8b1` (approval/expiry fields, policy block duration,
+executing/unblock-pending statuses). No existing alert rows are modified or deleted.
 
 ## Manual remaining setup
 
 1. Create the `automated_incident_response` database and `air_user` role (see
    [`docs/database-setup.md`](docs/database-setup.md)).
 2. Set `DATABASE_URL` and a generated `JWT_SECRET_KEY` in `backend/.env`.
-3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5, Phase 6 and
-   Phase 7 migrations (all additive; approve the development-database upgrade explicitly — the
-   test suite applies migrations to the disposable `_test` database automatically).
+3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5–7 and Phase 9
+   migrations (all additive; approve the development-database upgrade explicitly — the test
+   suite applies migrations to the disposable `_test` database automatically). Phase 8 adds no
+   migration. The response engine starts in `dry_run`; enable `auto_block` only via the admin
+   API after reviewing dry-run decisions (see `docs/automated-response-workflow.md`).
 4. Run `python -m app.cli.create_admin` to create the first administrator.
 5. Restart the backend and confirm `/api/system/database-health` reports `connected`.
 6. Set the `WAZUH_*` variables in `backend/.env`, install/point to the Wazuh CA, and run the
@@ -405,4 +430,10 @@ or deleted.
 - [Alert ingestion and normalization](docs/alert-ingestion-and-normalization.md)
 - [Incident management](docs/incident-management.md)
 - [Policy engine (decision-only)](docs/policy-engine.md)
+- [Ubuntu SSH firewall integration](docs/ubuntu-firewall-integration.md)
+- [Automated response workflow](docs/automated-response-workflow.md)
+- [Response policy guide](docs/response-policy-guide.md)
+- [API documentation](docs/api-documentation.md)
+- [Testing plan](docs/testing-plan.md)
+- [Phase 9 verification report](docs/phase-9-verification-report.md)
 - [Agent/coding rules](AGENTS.md)

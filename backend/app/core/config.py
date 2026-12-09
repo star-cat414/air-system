@@ -92,6 +92,26 @@ class Settings(BaseSettings):
     protected_ips: list[str] = Field(default_factory=list)
     protected_cidrs: list[str] = Field(default_factory=list)
 
+    # Ubuntu SSH firewall integration (Phase 8). Key-based auth only, host
+    # keys always verified from the configured known_hosts file. Disabled by
+    # default; dry-run by default even when enabled.
+    ubuntu_ssh_host: str = ""
+    ubuntu_ssh_port: int = Field(default=22, ge=1, le=65535)
+    ubuntu_ssh_username: str = "ir-firewall"
+    ubuntu_ssh_private_key_path: str = ""
+    ubuntu_ssh_known_hosts_file: str = ""
+    ubuntu_ssh_connect_timeout: float = Field(default=10.0, ge=1.0, le=60.0)
+    ubuntu_ssh_command_timeout: float = Field(default=15.0, ge=1.0, le=120.0)
+    ubuntu_firewall_enabled: bool = False
+    ubuntu_firewall_dry_run: bool = True
+
+    # Automated response engine (Phase 9). The *mode* (dry_run /
+    # approval_required / auto_block) is runtime admin configuration stored
+    # in system_status and always starts at dry_run; execution additionally
+    # requires the Phase 8 env gates above.
+    response_default_block_seconds: int = Field(default=900, ge=60, le=86_400)
+    response_expiration_poll_seconds: int = Field(default=60, ge=10, le=3600)
+
     @field_validator("api_prefix")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
@@ -229,6 +249,37 @@ class Settings(BaseSettings):
                 label = "PROTECTED_CIDRS" if field_name == "protected_cidrs" else "PROTECTED_IPS"
                 raise ValueError(f"{label} contains an invalid IP or CIDR value.") from None
         return normalized
+
+    @field_validator("ubuntu_ssh_host")
+    @classmethod
+    def validate_ubuntu_ssh_host(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        if "://" in value or "/" in value or "@" in value or any(ch.isspace() for ch in value):
+            raise ValueError("UBUNTU_SSH_HOST must be a bare hostname or IP address.")
+        return value
+
+    @field_validator("ubuntu_ssh_private_key_path", "ubuntu_ssh_known_hosts_file")
+    @classmethod
+    def validate_ubuntu_ssh_paths(cls, value: str, info: object) -> str:
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        path = Path(value).expanduser()
+        if not path.is_file():
+            label = "UBUNTU_SSH_PRIVATE_KEY_PATH" if getattr(info, "field_name", "") == "ubuntu_ssh_private_key_path" else "UBUNTU_SSH_KNOWN_HOSTS_FILE"
+            raise ValueError(f"{label} must point to an existing file.")
+        return str(path)
+
+    @property
+    def ubuntu_ssh_configured(self) -> bool:
+        return bool(
+            self.ubuntu_ssh_host
+            and self.ubuntu_ssh_username.strip()
+            and self.ubuntu_ssh_private_key_path
+            and self.ubuntu_ssh_known_hosts_file
+        )
 
     @field_validator("wazuh_connect_timeout", "wazuh_read_timeout")
     @classmethod

@@ -43,7 +43,9 @@ from app.services.alert_ingestion.normalizer import (
     normalize_for_ingestion,
 )
 from app.services.audit_service import record_audit_safely
+from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClient
 from app.services.policy_engine.evaluator import evaluate_alert as evaluate_policies_for_alert
+from app.services.response_engine import engine as response_engine
 
 logger = logging.getLogger("air.alerts.ingestion")
 
@@ -176,11 +178,21 @@ def run_ingestion(
             if settings.policy_auto_evaluation_enabled and inserted_alerts:
                 for inserted_alert in inserted_alerts:
                     try:
-                        evaluate_policies_for_alert(
+                        decision_row = evaluate_policies_for_alert(
                             session,
                             inserted_alert,
                             settings=settings,
                             trigger="automatic",
+                        )
+                        # Phase 9: apply the configured response mode. This is
+                        # fail-closed (dry-run by default) and never executes
+                        # unless every gate allows it.
+                        response_engine.apply_decision(
+                            session,
+                            decision_row,
+                            settings=settings,
+                            actor=None,
+                            firewall_client=UbuntuFirewallClient.from_settings(settings),
                         )
                         session.commit()
                     except Exception as exc:  # noqa: BLE001 - isolate policy failures

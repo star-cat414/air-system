@@ -123,3 +123,24 @@ Wazuh or the restricted firewall helper.
 - Use allow-listed CORS origins.
 - Enforce authentication before exposing operational endpoints in a later phase.
 - Audit every future firewall or automated-response action.
+
+## Automated response direction (Phases 7–9)
+
+The response stack is deliberately layered so each phase can be verified independently:
+
+```text
+Phase 5 ingestion ──► Phase 7 policy evaluation (dry-run decisions, explained)
+                   ──► Phase 9 response engine (mode: dry_run | approval_required | auto_block)
+                   ──► Phase 8 firewall_service (protected/duplicate/verify checks)
+                   ──► restricted Ubuntu helper over key-verified SSH ──► UFW
+```
+
+- FastAPI is the only response controller; Next.js only calls FastAPI APIs.
+- The system always starts in `dry_run`; `auto_block` requires explicit
+  administrator configuration and additionally passes every Phase 8
+  environment gate (enabled + not dry-run + SSH configured) plus the
+  helper's own dry-run/allowlist gates. Execution fails closed on any doubt.
+- Temporary blocks carry `expires_at`; the in-process scheduler sweeps
+  expirations and unblocks only project-managed rules with verification,
+  retaining records on failure for retry. See
+  `docs/automated-response-workflow.md` and `docs/phase-9-verification-report.md`.

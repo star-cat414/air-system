@@ -23,6 +23,9 @@ class ResponseActionCreate(InputModel):
     reason: str | None = None
     evaluation_details: dict[str, Any] | None = None
     dedupe_key: str | None = Field(default=None, max_length=128)
+    approved_by_id: UUID | None = None
+    approved_at: AwareDatetime | None = None
+    expires_at: AwareDatetime | None = None
     execution_status: ResponseExecutionStatus = ResponseExecutionStatus.PENDING
     execution_mode: ResponseExecutionMode = ResponseExecutionMode.MANUAL
     requested_by: UUID | None = None

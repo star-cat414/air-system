@@ -68,6 +68,7 @@ def to_read(policy: Policy) -> PolicyRead:
         if isinstance(policy.excluded_destination_ips, list)
         else [],
         cooldown_seconds=policy.cooldown_seconds,
+        block_duration_seconds=policy.block_duration_seconds,
         version=policy.version,
         last_triggered_at=policy.last_triggered_at,
         created_by=policy.created_by,
@@ -141,6 +142,7 @@ def create_policy(
         )
         or None,
         cooldown_seconds=payload.cooldown_seconds,
+        block_duration_seconds=payload.block_duration_seconds,
         version=1,
         created_by=actor.id,
     )
@@ -218,6 +220,7 @@ def update_policy(
         "requires_approval",
         "priority",
         "cooldown_seconds",
+        "block_duration_seconds",
     )
     for field_name in simple_fields:
         if field_name in supplied:

@@ -19,10 +19,11 @@ logger = logging.getLogger("air.app")
 API_DESCRIPTION = """
 Central control-plane API for the Automated Incident Response System.
 
-**Phase 7 scope:** the Phase 6 control plane plus a decision-only policy engine — declarative
-conditions, deterministic explainable evaluations, protected-IP safety checks, approval-required
-decisions, optional auto-evaluation of ingested alerts, and the SOC Policies workspace.
-Recommendations are never executed; firewall execution remains a later phase.
+**Phase 9 scope:** the Phase 8 control plane plus the automated incident response engine —
+policy decisions applied under explicit response modes (DRY_RUN by default, APPROVAL_REQUIRED,
+or administrator-enabled AUTO_BLOCK), verified execution through the restricted Ubuntu helper,
+temporary blocks with automatic verified expiration/unblock, and complete audit history.
+The system always starts in DRY_RUN and AUTO_BLOCK is never enabled automatically.
 """
 
 OPENAPI_TAGS = [
@@ -64,6 +65,20 @@ OPENAPI_TAGS = [
         "description": (
             "Policy management, deterministic dry-run evaluation, explainable "
             "decisions and approval workflow. No action is executed."
+        ),
+    },
+    {
+        "name": "firewall",
+        "description": (
+            "Restricted Ubuntu UFW helper over key-verified SSH: health, status, "
+            "rules, blocked IPs and manual block/unblock (dry-run by default)."
+        ),
+    },
+    {
+        "name": "response",
+        "description": (
+            "Automated response modes (dry-run/approval/auto-block), pending "
+            "approvals, action history and block expiration management."
         ),
     },
 ]

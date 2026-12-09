@@ -56,6 +56,10 @@ class Policy(Base):
             name="cooldown_non_negative",
         ),
         CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint(
+            "block_duration_seconds IS NULL OR block_duration_seconds >= 0",
+            name="block_duration_non_negative",
+        ),
         Index("ix_policies_is_enabled", "is_enabled"),
         Index("ix_policies_priority", "priority"),
         Index("ix_policies_created_by", "created_by"),
@@ -103,6 +107,9 @@ class Policy(Base):
     last_triggered_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Phase 9: temporary-block duration for block_ip policies. NULL falls
+    # back to RESPONSE_DEFAULT_BLOCK_SECONDS; 0 means no automatic expiry.
+    block_duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

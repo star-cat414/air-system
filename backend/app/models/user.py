@@ -96,5 +96,6 @@ class User(Base):
     )
     response_actions: Mapped[list[ResponseAction]] = relationship(
         back_populates="requested_by_user",
+        foreign_keys="ResponseAction.requested_by",
         passive_deletes=True,
     )

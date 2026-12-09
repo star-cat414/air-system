@@ -13,6 +13,7 @@ python-dotenv==1.2.4
 pwdlib[argon2]==0.4.2
 PyJWT==2.15.1
 httpx==0.29.0
+paramiko==5.1.0
 
 # Development / tests
 pytest==9.2.0

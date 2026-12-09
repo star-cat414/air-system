@@ -78,6 +78,17 @@ class ResponseExecutionStatus(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     NOT_APPLICABLE = "not_applicable"
+    # Phase 9 execution lifecycle.
+    EXECUTING = "executing"
+    UNBLOCK_PENDING = "unblock_pending"
+
+
+class ResponseMode(StrEnum):
+    """Phase 9 automated-response modes (persisted admin configuration)."""
+
+    DRY_RUN = "dry_run"
+    APPROVAL_REQUIRED = "approval_required"
+    AUTO_BLOCK = "auto_block"
 
 
 class ResponseExecutionMode(StrEnum):

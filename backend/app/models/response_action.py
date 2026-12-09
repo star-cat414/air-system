@@ -42,7 +42,8 @@ class ResponseAction(Base):
         CheckConstraint(
             "execution_status IN "
             "('pending', 'running', 'succeeded', 'failed', 'skipped', "
-            "'pending_approval', 'approved', 'rejected', 'not_applicable')",
+            "'pending_approval', 'approved', 'rejected', 'not_applicable', "
+            "'executing', 'unblock_pending')",
             name="execution_status_valid",
         ),
         CheckConstraint(
@@ -62,6 +63,7 @@ class ResponseAction(Base):
         Index("ix_response_actions_policy_id", "policy_id"),
         Index("ix_response_actions_alert_id", "alert_id"),
         Index("ix_response_actions_decision_type", "decision_type"),
+        Index("ix_response_actions_expires_at", "expires_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -112,6 +114,18 @@ class ResponseAction(Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # Phase 9 approval/expiration fields.
+    approved_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     executed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
@@ -135,4 +149,8 @@ class ResponseAction(Base):
     )
     requested_by_user: Mapped[User | None] = relationship(
         back_populates="response_actions",
+        foreign_keys="ResponseAction.requested_by",
+    )
+    approved_by_user: Mapped[User | None] = relationship(
+        foreign_keys=[approved_by_id],
     )

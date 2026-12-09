@@ -31,7 +31,11 @@ from app.schemas.policy import (
     PolicyStatusRequest,
     PolicyUpdateRequest,
 )
+from app.api.routes.firewall import get_firewall_client
+from app.core.config import Settings, get_settings
+from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClient
 from app.services import policy_service
+from app.services.response_engine import engine as response_engine
 from app.services.audit_service import safe_client_ip
 from app.services.policy_engine.evaluator import (
     EvaluationFilters,
@@ -76,6 +80,8 @@ def list_policies(
 @router.post("/evaluate", response_model=PolicyDecisionRead, summary="Evaluate policies for a stored alert")
 def evaluate_policy(
     payload: PolicyEvaluateRequest,
+    client: UbuntuFirewallClient = Depends(get_firewall_client),
+    settings: Settings = Depends(get_settings),
     session: Session = Depends(get_db),
     user: User = Depends(require_permissions(Permission.POLICIES_READ)),
 ) -> PolicyDecisionRead:
@@ -85,6 +91,10 @@ def evaluate_policy(
         incident_id=payload.incident_id,
         actor=user,
         trigger="api",
+    )
+    # Phase 9: apply the configured response mode (dry-run by default).
+    row = response_engine.apply_decision(
+        session, row, settings=settings, actor=user, firewall_client=client
     )
     decision = to_decision_read(session, row)
     session.commit()
@@ -140,12 +150,18 @@ def get_evaluation(
 def approve_decision(
     decision_id: uuid.UUID,
     request: Request,
+    client: UbuntuFirewallClient = Depends(get_firewall_client),
+    settings: Settings = Depends(get_settings),
     session: Session = Depends(get_db),
     user: User = Depends(require_permissions(Permission.POLICIES_MANAGE)),
 ) -> PolicyDecisionRead:
-    decision = policy_service.approve_decision(
-        session, decision_id, actor=user, ip_address=safe_client_ip(request)
+    # Phase 9: approval may execute when every gate allows it; otherwise the
+    # decision remains approved-but-unexecuted.
+    row = response_engine.approve_decision(
+        session, decision_id, actor=user, settings=settings,
+        firewall_client=client, ip_address=safe_client_ip(request),
     )
+    decision = to_decision_read(session, row)
     session.commit()
     return decision
 
@@ -157,9 +173,10 @@ def reject_decision(
     session: Session = Depends(get_db),
     user: User = Depends(require_permissions(Permission.POLICIES_MANAGE)),
 ) -> PolicyDecisionRead:
-    decision = policy_service.reject_decision(
+    row = response_engine.reject_decision(
         session, decision_id, actor=user, ip_address=safe_client_ip(request)
     )
+    decision = to_decision_read(session, row)
     session.commit()
     return decision
 

@@ -32,6 +32,7 @@ class PolicyCreateRequest(InputModel):
     excluded_source_ips: list[str] = Field(default_factory=list, max_length=100)
     excluded_destination_ips: list[str] = Field(default_factory=list, max_length=100)
     cooldown_seconds: int | None = Field(default=None, ge=0, le=86_400)
+    block_duration_seconds: int | None = Field(default=None, ge=0, le=604_800)
 
 
 class PolicyUpdateRequest(InputModel):
@@ -49,6 +50,7 @@ class PolicyUpdateRequest(InputModel):
     excluded_source_ips: list[str] | None = Field(default=None, max_length=100)
     excluded_destination_ips: list[str] | None = Field(default=None, max_length=100)
     cooldown_seconds: int | None = Field(default=None, ge=0, le=86_400)
+    block_duration_seconds: int | None = Field(default=None, ge=0, le=604_800)
 
 
 class PolicyStatusRequest(InputModel):
@@ -76,6 +78,7 @@ class PolicyRead(ORMModel):
     excluded_source_ips: list[str] = Field(default_factory=list)
     excluded_destination_ips: list[str] = Field(default_factory=list)
     cooldown_seconds: int | None = None
+    block_duration_seconds: int | None = None
     version: int = 1
     last_triggered_at: datetime | None = None
     created_by: UUID | None = None

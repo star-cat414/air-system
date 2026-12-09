@@ -401,3 +401,90 @@ export interface EvaluationListResponse {
   page_size: number;
   pages: number;
 }
+
+export interface FirewallHealth {
+  configured: boolean;
+  enabled: boolean;
+  reachable: boolean;
+  dry_run: boolean;
+  helper_dry_run: boolean | null;
+  ufw_active: boolean | null;
+  error_category: string | null;
+  detail: string | null;
+  checked_at: string;
+}
+
+export interface UfwRule {
+  number: number | null;
+  to_text: string;
+  action: string;
+  from_text: string;
+  comment: string | null;
+}
+
+export interface FirewallStatus {
+  active: boolean;
+  rules: UfwRule[];
+  total: number;
+  helper_dry_run: boolean | null;
+  checked_at: string;
+}
+
+export interface BlockedIPRecord {
+  id: string;
+  ip_address: string;
+  reason: string;
+  source: string;
+  status: string;
+  incident_id: string | null;
+  blocked_at: string;
+  expires_at: string | null;
+  unblocked_at: string | null;
+  created_at: string;
+}
+
+export interface BlockedIPListResponse {
+  items: BlockedIPRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface FirewallAction {
+  id: string;
+  incident_id: string | null;
+  policy_id: string | null;
+  alert_id: string | null;
+  action_type: string;
+  target_ip: string | null;
+  execution_status: string;
+  execution_mode: string;
+  decision_type: string | null;
+  reason: string | null;
+  result: string | null;
+  error_message: string | null;
+  requested_by: string | null;
+  executed_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface FirewallActionListResponse {
+  items: FirewallAction[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface FirewallBlockResult {
+  action_id: string | null;
+  blocked_ip_id: string | null;
+  ip: string;
+  dry_run: boolean;
+  executed: boolean;
+  verified: boolean;
+  status: string;
+  message: string;
+}
