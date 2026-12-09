@@ -27,6 +27,7 @@ export interface IncidentQuery {
   status?: string;
   incident_type?: string;
   source_ip?: string;
+  destination_ip?: string;
   assigned_user_id?: string;
   start_time?: string;
   end_time?: string;
@@ -52,6 +53,7 @@ export async function listIncidents(
         status: params.status,
         incident_type: params.incident_type,
         source_ip: params.source_ip,
+        destination_ip: params.destination_ip,
         assigned_user_id: params.assigned_user_id,
         start_time: params.start_time,
         end_time: params.end_time,

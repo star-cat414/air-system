@@ -26,14 +26,16 @@ from typing import Any, Literal
 from sqlalchemy import ColumnExpressionArgument, func, select, text
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BusinessRuleError, NotFoundError, PermissionDeniedError
+from app.core.exceptions import BusinessRuleError, ConflictError, NotFoundError, PermissionDeniedError
 from app.core.permissions import Permission, permissions_for_roles
 from app.models.alert import Alert
 from app.models.associations import incident_alerts
 from app.models.audit_log import AuditLog
 from app.models.enums import IncidentSeverity, IncidentStatus
 from app.models.incident import Incident
+from app.models.incident_evidence import IncidentEvidence
 from app.models.incident_note import IncidentNote
+from app.models.response_action import ResponseAction
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.alert import StoredAlertSummary
@@ -54,16 +56,30 @@ from app.services.alert_service import alert_to_summary
 from app.services.audit_service import record_audit
 
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
-    IncidentStatus.NEW.value: frozenset({IncidentStatus.OPEN.value, IncidentStatus.INVESTIGATING.value}),
-    IncidentStatus.OPEN.value: frozenset({IncidentStatus.INVESTIGATING.value, IncidentStatus.RESOLVED.value}),
-    IncidentStatus.INVESTIGATING.value: frozenset({IncidentStatus.OPEN.value, IncidentStatus.RESOLVED.value}),
+    IncidentStatus.NEW.value: frozenset({IncidentStatus.OPEN.value, IncidentStatus.INVESTIGATING.value, IncidentStatus.FALSE_POSITIVE.value}),
+    IncidentStatus.OPEN.value: frozenset({IncidentStatus.INVESTIGATING.value, IncidentStatus.CONTAINED.value, IncidentStatus.RESOLVED.value, IncidentStatus.FALSE_POSITIVE.value}),
+    IncidentStatus.INVESTIGATING.value: frozenset({IncidentStatus.OPEN.value, IncidentStatus.CONTAINED.value, IncidentStatus.RESOLVED.value, IncidentStatus.FALSE_POSITIVE.value}),
+    IncidentStatus.CONTAINED.value: frozenset({IncidentStatus.RESOLVED.value, IncidentStatus.INVESTIGATING.value, IncidentStatus.FALSE_POSITIVE.value}),
     IncidentStatus.RESOLVED.value: frozenset({IncidentStatus.CLOSED.value, IncidentStatus.INVESTIGATING.value}),
     IncidentStatus.CLOSED.value: frozenset({IncidentStatus.INVESTIGATING.value}),
+    IncidentStatus.FALSE_POSITIVE.value: frozenset({IncidentStatus.INVESTIGATING.value}),
+}
+
+# Investigation progress by status (display aid; lifecycle rules above remain
+# the source of truth). "open" is the retained Phase 6 working state.
+PROGRESS_BY_STATUS: dict[str, int] = {
+    "new": 10,
+    "open": 25,
+    "investigating": 60,
+    "contained": 85,
+    "resolved": 100,
+    "closed": 100,
+    "false_positive": 100,
 }
 
 ASSIGNABLE_ROLES = frozenset({"administrator", "analyst", "operator"})
 
-_SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+_SEVERITY_ORDER = {"informational": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 ALLOWED_SORTS = ("created_at", "updated_at", "first_seen", "last_seen", "title", "severity", "status")
 
@@ -75,6 +91,7 @@ class IncidentFilters:
     status: str | None = None
     incident_type: str | None = None
     source_ip: str | None = None
+    destination_ip: str | None = None
     assigned_user_id: uuid.UUID | None = None
     start_time: datetime | None = None
     end_time: datetime | None = None
@@ -97,7 +114,9 @@ def suggest_severity(rule_level: int) -> str:
         return "high"
     if rule_level >= 7:
         return "medium"
-    return "low"
+    if rule_level >= 1:
+        return "low"
+    return "informational"
 
 
 def _derived_severity(alerts: list[Alert]) -> str | None:
@@ -232,6 +251,7 @@ def to_summary(incident: Incident, alert_count: int | None = None) -> IncidentSu
         created_at=incident.created_at,
         updated_at=incident.updated_at,
         alert_count=len(incident.alerts) if alert_count is None else alert_count,
+        progress_pct=PROGRESS_BY_STATUS.get(incident.status, 0),
     )
 
 
@@ -315,7 +335,7 @@ def create_incident(
     return to_summary(incident, alert_count=len(alerts))
 
 
-def _validate_filters(filters: IncidentFilters) -> str | None:
+def _validate_filters(filters: IncidentFilters) -> tuple[str | None, str | None]:
     for label, value in (("start_time", filters.start_time), ("end_time", filters.end_time)):
         if value is not None and value.tzinfo is None:
             raise BusinessRuleError(f"The '{label}' filter must include a timezone.")
@@ -325,15 +345,16 @@ def _validate_filters(filters: IncidentFilters) -> str | None:
         and filters.start_time >= filters.end_time
     ):
         raise BusinessRuleError("The 'start_time' filter must precede 'end_time'.")
-    if filters.source_ip:
-        source_ip = validate_ip(filters.source_ip)
-        if source_ip is None:
-            raise BusinessRuleError("The 'source_ip' filter is not a valid IP address.")
-        return source_ip
-    return None
+    source_ip = validate_ip(filters.source_ip) if filters.source_ip else None
+    if filters.source_ip and source_ip is None:
+        raise BusinessRuleError("The 'source_ip' filter is not a valid IP address.")
+    destination_ip = validate_ip(filters.destination_ip) if filters.destination_ip else None
+    if filters.destination_ip and destination_ip is None:
+        raise BusinessRuleError("The 'destination_ip' filter is not a valid IP address.")
+    return source_ip, destination_ip
 
 
-def _conditions(filters: IncidentFilters, source_ip: str | None) -> list[ColumnExpressionArgument[bool]]:
+def _conditions(filters: IncidentFilters, source_ip: str | None, destination_ip: str | None = None) -> list[ColumnExpressionArgument[bool]]:
     conditions: list[ColumnExpressionArgument[bool]] = []
     if filters.search:
         term = (
@@ -354,6 +375,8 @@ def _conditions(filters: IncidentFilters, source_ip: str | None) -> list[ColumnE
         conditions.append(Incident.incident_type == filters.incident_type.strip().lower())
     if source_ip is not None:
         conditions.append(Incident.source_ip == source_ip)
+    if destination_ip is not None:
+        conditions.append(Incident.destination_ip == destination_ip)
     if filters.assigned_user_id is not None:
         conditions.append(Incident.assigned_user_id == filters.assigned_user_id)
     if filters.start_time is not None:
@@ -376,8 +399,8 @@ def _sort_column(sort_by: str) -> Any:
 
 
 def list_incidents(session: Session, filters: IncidentFilters) -> IncidentListResponse:
-    source_ip = _validate_filters(filters)
-    conditions = _conditions(filters, source_ip)
+    source_ip, destination_ip = _validate_filters(filters)
+    conditions = _conditions(filters, source_ip, destination_ip)
     total = session.scalar(select(func.count()).select_from(Incident).where(*conditions)) or 0
 
     sort_column = _sort_column(filters.sort_by)
@@ -472,7 +495,7 @@ def update_incident(
 
 def allowed_statuses_for(incident: Incident, actor_role_names: set[str]) -> list[str]:
     allowed = set(ALLOWED_TRANSITIONS.get(incident.status, frozenset()))
-    if incident.status == IncidentStatus.CLOSED.value and "administrator" not in actor_role_names:
+    if incident.status in {IncidentStatus.CLOSED.value, IncidentStatus.FALSE_POSITIVE.value} and "administrator" not in actor_role_names:
         allowed.discard(IncidentStatus.INVESTIGATING.value)
     return sorted(allowed)
 
@@ -494,7 +517,7 @@ def change_status(
             f"Incident cannot move from '{current}' to '{target_status}'."
         )
     if (
-        current == IncidentStatus.CLOSED.value
+        current in {IncidentStatus.CLOSED.value, IncidentStatus.FALSE_POSITIVE.value}
         and target_status == IncidentStatus.INVESTIGATING.value
         and "administrator" not in role_names
     ):
@@ -502,7 +525,14 @@ def change_status(
 
     now = datetime.now(UTC)
     provided_summary = _optional_text(resolution_summary)
-    if target_status == IncidentStatus.RESOLVED.value:
+    if target_status == IncidentStatus.FALSE_POSITIVE.value:
+        effective_summary = provided_summary or _optional_text(incident.resolution_summary)
+        if not effective_summary:
+            raise BusinessRuleError("An explanation is required to mark an incident false positive.")
+        incident.resolution_summary = effective_summary
+        incident.resolved_at = None
+        incident.closed_at = None
+    elif target_status == IncidentStatus.RESOLVED.value:
         effective_summary = provided_summary or _optional_text(incident.resolution_summary)
         if not effective_summary:
             raise BusinessRuleError("A resolution summary is required to resolve an incident.")
@@ -516,6 +546,7 @@ def change_status(
     elif target_status == IncidentStatus.INVESTIGATING.value and current in {
         IncidentStatus.RESOLVED.value,
         IncidentStatus.CLOSED.value,
+        IncidentStatus.FALSE_POSITIVE.value,
     }:
         # Reopen: clear resolution/closure timestamps; summary kept as history.
         incident.resolved_at = None
@@ -647,6 +678,7 @@ def _note_read(note: IncidentNote, author_username: str | None = None) -> Incide
         incident_id=note.incident_id,
         author_user_id=note.author_user_id,
         author_username=username,
+        kind=note.kind or "note",
         content=note.content,
         created_at=note.created_at,
         updated_at=note.updated_at,
@@ -660,6 +692,7 @@ def create_note(
     actor: User,
     content: str,
     ip_address: str | None,
+    kind: str = "note",
 ) -> IncidentNoteRead:
     cleaned = (content or "").strip()
     if not cleaned:
@@ -667,10 +700,13 @@ def create_note(
     if len(cleaned) > 5000:
         raise BusinessRuleError("Note content must not exceed 5000 characters.")
 
+    if kind not in {"note", "finding", "false_positive"}:
+        raise BusinessRuleError("Invalid note kind.")
     note = IncidentNote(
         incident_id=incident.id,
         author_user_id=actor.id,
         content=cleaned,
+        kind=kind,
     )
     session.add(note)
     incident.updated_by_id = actor.id
@@ -693,38 +729,218 @@ def list_notes(session: Session, incident: Incident) -> list[IncidentNoteRead]:
     return [_note_read(note) for note in notes]
 
 
+def edit_note(
+    session: Session,
+    incident: Incident,
+    note_id: uuid.UUID,
+    *,
+    actor: User,
+    content: str,
+    kind: str | None,
+    ip_address: str | None,
+) -> IncidentNoteRead:
+    """Edit a note: author only, or any administrator (audited)."""
+
+    note = session.get(IncidentNote, note_id)
+    if note is None or note.incident_id != incident.id:
+        raise NotFoundError("Investigation note not found.")
+    role_names = {role.name for role in actor.roles}
+    if note.author_user_id != actor.id and "administrator" not in role_names:
+        raise PermissionDeniedError()
+    cleaned = (content or "").strip()
+    if not cleaned:
+        raise BusinessRuleError("Note content must not be empty.")
+    if len(cleaned) > 5000:
+        raise BusinessRuleError("Note content must not exceed 5000 characters.")
+    if kind is not None and kind not in {"note", "finding", "false_positive"}:
+        raise BusinessRuleError("Invalid note kind.")
+    note.content = cleaned
+    if kind is not None:
+        note.kind = kind
+    incident.updated_by_id = actor.id
+    session.flush()
+    _audit(
+        session,
+        action="incident.note_edited",
+        actor=actor,
+        incident=incident,
+        ip_address=ip_address,
+        details={"note_id": str(note.id)},
+    )
+    session.flush()
+    return _note_read(note, author_username=actor.username)
+
+
+import re as _re
+from urllib.parse import urlsplit as _urlsplit
+
+_EVIDENCE_KINDS = {
+    "alert_ref", "ip", "domain", "url", "hash",
+    "log_ref", "suricata_ref", "nginx_ref", "other",
+}
+_DOMAIN_RE = _re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
+_HASH_RE = _re.compile(r"^[a-f0-9]+$")
+
+
+def _validate_evidence_reference(session: Session, kind: str, reference: str) -> str:
+    if kind not in _EVIDENCE_KINDS:
+        raise BusinessRuleError("Invalid evidence kind.")
+    text = (reference or "").strip()
+    if not text or len(text) > 512:
+        raise BusinessRuleError("Evidence reference must be 1-512 characters.")
+    if any(ord(ch) < 32 for ch in text):
+        raise BusinessRuleError("Evidence reference contains control characters.")
+    if kind == "alert_ref":
+        alerts = _resolve_alerts(session, [text])
+        return str(alerts[0].id)
+    if kind == "ip":
+        canonical = validate_ip(text)
+        if canonical is None:
+            raise BusinessRuleError("Evidence IP is not a valid IPv4 or IPv6 address.")
+        return canonical
+    if kind == "domain":
+        lowered = text.lower().rstrip(".")
+        if not _DOMAIN_RE.fullmatch(lowered):
+            raise BusinessRuleError("Evidence domain is not a valid domain name.")
+        return lowered
+    if kind == "url":
+        parts = _urlsplit(text)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            raise BusinessRuleError("Evidence URL must be an http(s) URL with a host.")
+        if parts.username or parts.password:
+            raise BusinessRuleError("Evidence URLs must not contain credentials.")
+        rebuilt = f"{parts.scheme}://{parts.netloc}{parts.path}"
+        if parts.query:
+            rebuilt += f"?{parts.query}"
+        return rebuilt[:512]
+    if kind == "hash":
+        lowered = text.lower()
+        if not _HASH_RE.fullmatch(lowered) or len(lowered) not in {32, 40, 64, 128}:
+            raise BusinessRuleError("Evidence hash must be a 32/40/64/128-char hex digest.")
+        return lowered
+    return text
+
+
+def _evidence_read(item: IncidentEvidence) -> Any:
+    from app.schemas.incident import IncidentEvidenceRead
+
+    return IncidentEvidenceRead(
+        id=item.id,
+        incident_id=item.incident_id,
+        kind=item.kind,
+        reference=item.reference,
+        description=item.description,
+        created_by_id=item.created_by_id,
+        created_by_username=item.created_by_user.username if item.created_by_user else None,
+        created_at=item.created_at,
+    )
+
+
+def create_evidence(
+    session: Session,
+    incident: Incident,
+    *,
+    actor: User,
+    kind: str,
+    reference: str,
+    description: str | None,
+    ip_address: str | None,
+) -> Any:
+    canonical = _validate_evidence_reference(session, kind, reference)
+    duplicate = session.scalar(
+        select(IncidentEvidence.id).where(
+            IncidentEvidence.incident_id == incident.id,
+            IncidentEvidence.kind == kind,
+            IncidentEvidence.reference == canonical,
+        )
+    )
+    if duplicate is not None:
+        raise ConflictError("This evidence reference is already attached to the incident.")
+    item = IncidentEvidence(
+        incident_id=incident.id,
+        kind=kind,
+        reference=canonical,
+        description=_optional_text(description),
+        created_by_id=actor.id,
+    )
+    session.add(item)
+    incident.updated_by_id = actor.id
+    session.flush()
+    _audit(
+        session,
+        action="incident.evidence_added",
+        actor=actor,
+        incident=incident,
+        ip_address=ip_address,
+        details={"evidence_id": str(item.id), "kind": kind, "reference": canonical},
+    )
+    session.flush()
+    return _evidence_read(item)
+
+
+def list_evidence(session: Session, incident: Incident) -> list[Any]:
+    items = sorted(incident.evidence_items, key=lambda e: e.created_at)
+    return [_evidence_read(item) for item in items]
+
+
+def delete_evidence(
+    session: Session,
+    incident: Incident,
+    evidence_id: uuid.UUID,
+    *,
+    actor: User,
+    ip_address: str | None,
+) -> None:
+    item = session.get(IncidentEvidence, evidence_id)
+    if item is None or item.incident_id != incident.id:
+        raise NotFoundError("Evidence not found.")
+    _audit(
+        session,
+        action="incident.evidence_removed",
+        actor=actor,
+        incident=incident,
+        ip_address=ip_address,
+        details={"evidence_id": str(item.id), "kind": item.kind, "reference": item.reference},
+    )
+    incident.updated_by_id = actor.id
+    session.delete(item)
+    session.flush()
+
+
 def _timeline_rows(
     session: Session, incident: Incident, *, page: int | None, page_size: int | None
 ) -> tuple[list[TimelineEvent], int]:
-    base = (
+    """Merged chronological timeline: audit events + alert detections +
+    linked response actions, all from real stored records."""
+
+    audit_rows = session.scalars(
         select(AuditLog)
         .where(
             AuditLog.resource_type == "incident",
             AuditLog.resource_id == str(incident.id),
         )
         .order_by(AuditLog.created_at.asc(), AuditLog.id.asc())
-    )
-    total = session.scalar(
-        select(func.count())
-        .select_from(AuditLog)
-        .where(
-            AuditLog.resource_type == "incident",
-            AuditLog.resource_id == str(incident.id),
-        )
-    ) or 0
-    if page is not None and page_size is not None:
-        rows = session.scalars(base.offset((page - 1) * page_size).limit(page_size)).all()
-    else:
-        rows = session.scalars(base).all()
+    ).all()
+    response_rows = session.scalars(
+        select(ResponseAction)
+        .where(ResponseAction.incident_id == incident.id)
+        .order_by(ResponseAction.created_at.asc())
+    ).all()
 
-    user_ids = {row.user_id for row in rows if row.user_id is not None}
+    user_ids = {row.user_id for row in audit_rows if row.user_id is not None}
+    for row in response_rows:
+        if row.requested_by:
+            user_ids.add(row.requested_by)
+        if row.approved_by_id:
+            user_ids.add(row.approved_by_id)
     usernames: dict[uuid.UUID, str] = {}
     if user_ids:
         usernames = {
             user.id: user.username
             for user in session.scalars(select(User).where(User.id.in_(user_ids))).all()
         }
-    events = [
+
+    events: list[TimelineEvent] = [
         TimelineEvent(
             id=row.id,
             action=row.action,
@@ -733,8 +949,50 @@ def _timeline_rows(
             details=row.details if isinstance(row.details, dict) else None,
             created_at=row.created_at,
         )
-        for row in rows
+        for row in audit_rows
     ]
+    for alert in incident.alerts:
+        events.append(
+            TimelineEvent(
+                id=alert.id,
+                action="alert.detected",
+                actor_user_id=None,
+                actor_username=None,
+                details={
+                    "alert_id": str(alert.id),
+                    "wazuh_alert_id": alert.wazuh_alert_id,
+                    "rule_id": alert.rule_id,
+                    "source_ip": str(alert.source_ip) if alert.source_ip else None,
+                },
+                created_at=alert.alert_timestamp,
+            )
+        )
+    for row in response_rows:
+        events.append(
+            TimelineEvent(
+                id=row.id,
+                action=f"response.{row.decision_type or row.action_type}",
+                actor_user_id=row.approved_by_id or row.requested_by,
+                actor_username=(
+                    usernames.get(row.approved_by_id or row.requested_by)  # type: ignore[arg-type]
+                    if (row.approved_by_id or row.requested_by)
+                    else None
+                ),
+                details={
+                    "response_action_id": str(row.id),
+                    "action_type": row.action_type,
+                    "execution_status": row.execution_status,
+                    "target_ip": str(row.target_ip) if row.target_ip else None,
+                },
+                created_at=row.executed_at or row.completed_at or row.created_at,
+            )
+        )
+
+    events.sort(key=lambda e: (e.created_at, e.action, str(e.id)))
+    total = len(events)
+    if page is not None and page_size is not None:
+        start_index = (page - 1) * page_size
+        events = events[start_index : start_index + page_size]
     return events, int(total)
 
 
@@ -762,6 +1020,7 @@ def get_detail(session: Session, incident: Incident, actor_role_names: set[str])
         **summary.model_dump(),
         alerts=alerts,
         notes=list_notes(session, incident),
+        evidence=list_evidence(session, incident),
         timeline=events,
         allowed_statuses=allowed_statuses_for(incident, actor_role_names),
     )
@@ -809,10 +1068,13 @@ def get_statistics(
         investigating=int(status_counts.get("investigating", 0)),
         resolved=int(status_counts.get("resolved", 0)),
         closed=int(status_counts.get("closed", 0)),
+        contained=int(status_counts.get("contained", 0)),
+        false_positive=int(status_counts.get("false_positive", 0)),
         critical=int(severity_counts.get("critical", 0)),
         high=int(severity_counts.get("high", 0)),
         medium=int(severity_counts.get("medium", 0)),
         low=int(severity_counts.get("low", 0)),
+        informational=int(severity_counts.get("informational", 0)),
         unassigned=int(unassigned),
         created_in_range=int(created_in_range),
         range_start=start_time,

@@ -3,8 +3,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { CircleDashed, Radar, ScrollText, ShieldAlert } from "lucide-react";
 
+import { StatusBadge } from "@/components/badges";
 import {
   AssociateAlertsForm,
+  EditNoteButton,
+  EvidenceDeleteButton,
+  EvidenceForm,
   IncidentAssignForm,
   IncidentEditForm,
   IncidentNoteForm,
@@ -13,6 +17,7 @@ import {
 } from "@/components/incident-panels";
 import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth";
+import { listResponseActions } from "@/services/dashboard";
 import { getIncident, listAssignableUsers } from "@/services/incidents";
 import type { CurrentUser, TimelineEvent } from "@/types";
 
@@ -25,6 +30,7 @@ const severityStyles: Record<string, string> = {
   high: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   medium: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
   low: "border-soc-line-strong bg-black/20 text-soc-muted",
+  informational: "border-slate-400/30 bg-slate-400/10 text-slate-300",
 };
 
 const statusStyles: Record<string, string> = {
@@ -33,6 +39,8 @@ const statusStyles: Record<string, string> = {
   investigating: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   resolved: "border-soc-green/30 bg-soc-green/10 text-soc-green",
   closed: "border-soc-line-strong bg-black/20 text-soc-muted",
+  contained: "border-orange-400/30 bg-orange-500/10 text-orange-300",
+  false_positive: "border-slate-400/30 bg-slate-400/10 text-slate-300",
 };
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -85,9 +93,10 @@ async function IncidentDetailDashboard({
   const canNote =
     canUpdate || user.roles.some((role) => role.name === "operator");
 
-  const [incident, assignableUsers] = await Promise.all([
+  const [incident, assignableUsers, responseActions] = await Promise.all([
     getIncident(incidentId),
     canAssign ? listAssignableUsers() : Promise.resolve([]),
+    listResponseActions({ incident_id: incidentId, page: 1, page_size: 20 }),
   ]);
 
   if (!incident) {
@@ -133,6 +142,7 @@ async function IncidentDetailDashboard({
     ["Created (UTC)", formatTimestamp(incident.created_at)],
     ["Updated (UTC)", formatTimestamp(incident.updated_at)],
     ["Associated alerts", String(incident.alert_count)],
+    ["Investigation progress", `${incident.progress_pct}%`],
   ];
 
   return (
@@ -274,6 +284,83 @@ async function IncidentDetailDashboard({
         ) : null}
       </section>
 
+      <section className="soc-panel mt-5 overflow-hidden" aria-labelledby="incident-evidence-title">
+        <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
+          <ScrollText className="size-4 text-soc-accent" aria-hidden="true" />
+          <h3 id="incident-evidence-title" className="text-sm font-semibold text-soc-text">Evidence references</h3>
+          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+            {incident.evidence.length} reference(s)
+          </span>
+        </div>
+        {incident.evidence.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-soc-faint">No evidence references recorded yet.</p>
+        ) : (
+          <ul className="divide-y divide-soc-line/70">
+            {incident.evidence.map((item) => (
+              <li key={item.id} className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 rounded border border-soc-line bg-black/20 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-accent">{item.kind}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-all font-mono text-[11px] text-soc-text">{item.reference}</span>
+                  {item.description ? <span className="mt-0.5 block text-xs text-soc-muted">{item.description}</span> : null}
+                  <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
+                    {item.created_by_username ?? "Unknown user"} ? {formatTimestamp(item.created_at)}
+                  </span>
+                </span>
+                {canUpdate ? <EvidenceDeleteButton incidentId={incident.id} evidenceId={item.id} /> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canUpdate ? (
+          <div className="border-t border-soc-line px-4 py-4">
+            <EvidenceForm incidentId={incident.id} />
+          </div>
+        ) : null}
+      </section>
+
+      <section className="soc-panel mt-5 overflow-hidden" aria-labelledby="incident-response-title">
+        <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
+          <ShieldAlert className="size-4 text-soc-accent" aria-hidden="true" />
+          <h3 id="incident-response-title" className="text-sm font-semibold text-soc-text">Response history</h3>
+          <Link href="/response-history" className="ml-auto text-[11px] text-soc-accent hover:text-soc-text">
+            Full history ?
+          </Link>
+        </div>
+        {!responseActions || responseActions.items.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-soc-faint">
+            No automated-response actions are linked to this incident.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">Decision / Action</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Target IP</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Executed</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Expires</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-soc-line/70">
+                {responseActions.items.map((action) => (
+                  <tr key={action.id}>
+                    <td className="px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">
+                      {action.decision_type ?? action.action_type}
+                      <span className="block text-soc-faint">{action.execution_mode}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{action.target_ip ?? "-"}</td>
+                    <td className="px-4 py-3"><StatusBadge status={action.execution_status} /></td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.executed_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.expires_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <section className="soc-panel p-4" aria-labelledby="incident-notes-title">
           <div className="flex items-center gap-2">
@@ -282,7 +369,7 @@ async function IncidentDetailDashboard({
               Investigation notes
             </h3>
             <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
-              Append-only
+              Author-editable
             </span>
           </div>
           {incident.notes.length === 0 ? (
@@ -293,7 +380,13 @@ async function IncidentDetailDashboard({
                 <li key={note.id} className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
                   <p className="flex flex-wrap gap-x-2 text-[10px] text-soc-faint">
                     <span className="font-medium text-soc-text">{note.author_username ?? "Unknown user"}</span>
+                    <span className="rounded-full border border-soc-line bg-black/20 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-soc-accent">{note.kind}</span>
                     <span>{formatTimestamp(note.created_at)}</span>
+                    {canUpdate && (note.author_user_id === user.id || user.roles.some((role) => role.name === "administrator")) ? (
+                      <span className="ml-auto">
+                        <EditNoteButton incidentId={incident.id} noteId={note.id} currentContent={note.content} />
+                      </span>
+                    ) : null}
                   </p>
                   <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-soc-muted">{note.content}</p>
                 </li>

@@ -59,6 +59,30 @@ class AssociateAlertsRequest(InputModel):
 
 class IncidentNoteCreateRequest(InputModel):
     content: str = Field(min_length=1, max_length=5000)
+    kind: str = Field(default="note", pattern="^(note|finding|false_positive)$")
+    kind: str = Field(default="note", pattern="^(note|finding|false_positive)$")
+
+
+class IncidentNoteUpdateRequest(InputModel):
+    content: str = Field(min_length=1, max_length=5000)
+    kind: str | None = Field(default=None, pattern="^(note|finding|false_positive)$")
+
+
+class IncidentEvidenceCreateRequest(InputModel):
+    kind: str = Field(pattern="^(alert_ref|ip|domain|url|hash|log_ref|suricata_ref|nginx_ref|other)$")
+    reference: str = Field(min_length=1, max_length=512)
+    description: str | None = Field(default=None, max_length=1000)
+
+
+class IncidentEvidenceRead(ORMModel):
+    id: UUID
+    incident_id: UUID
+    kind: str
+    reference: str
+    description: str | None = None
+    created_by_id: UUID | None = None
+    created_by_username: str | None = None
+    created_at: datetime
 
 
 class IncidentAssignee(ORMModel):
@@ -92,6 +116,7 @@ class IncidentSummary(ORMModel):
     created_at: datetime
     updated_at: datetime
     alert_count: int = Field(default=0, ge=0)
+    progress_pct: int = Field(default=0, ge=0, le=100)
 
 
 class IncidentNoteRead(ORMModel):
@@ -99,6 +124,7 @@ class IncidentNoteRead(ORMModel):
     incident_id: UUID
     author_user_id: UUID | None = None
     author_username: str | None = None
+    kind: str = "note"
     content: str
     created_at: datetime
     updated_at: datetime
@@ -116,6 +142,7 @@ class TimelineEvent(ORMModel):
 class IncidentDetail(IncidentSummary):
     alerts: list[StoredAlertSummary] = Field(default_factory=list)
     notes: list[IncidentNoteRead] = Field(default_factory=list)
+    evidence: list[IncidentEvidenceRead] = Field(default_factory=list)
     timeline: list[TimelineEvent] = Field(default_factory=list)
     allowed_statuses: list[str] = Field(default_factory=list)
 
@@ -143,10 +170,13 @@ class IncidentStatistics(ORMModel):
     investigating: int = Field(ge=0)
     resolved: int = Field(ge=0)
     closed: int = Field(ge=0)
+    contained: int = Field(default=0, ge=0)
+    false_positive: int = Field(default=0, ge=0)
     critical: int = Field(ge=0)
     high: int = Field(ge=0)
     medium: int = Field(ge=0)
     low: int = Field(ge=0)
+    informational: int = Field(default=0, ge=0)
     unassigned: int = Field(ge=0)
     created_in_range: int = Field(ge=0)
     range_start: datetime | None = None

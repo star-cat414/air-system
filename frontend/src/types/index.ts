@@ -274,6 +274,59 @@ export interface IncidentSummary {
   created_at: string;
   updated_at: string;
   alert_count: number;
+  progress_pct: number;
+}
+
+export interface IncidentEvidence {
+  id: string;
+  incident_id: string;
+  kind: string;
+  reference: string;
+  description: string | null;
+  created_by_id: string | null;
+  created_by_username: string | null;
+  created_at: string;
+}
+
+export interface IPInvestigation {
+  ip: string;
+  classification: string;
+  is_protected: boolean;
+  protection_reason: string | null;
+  alert_count: number;
+  incident_count: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  categories: Array<{ category: string; count: number }>;
+  recent_alerts: StoredAlertSummary[];
+  related_incidents: IncidentSummary[];
+  response_actions: ResponseActionRecord[];
+  firewall_blocked: boolean;
+  firewall_block_expires_at: string | null;
+  checked_at: string;
+}
+
+export interface ThreatIndicator {
+  id: string;
+  kind: string;
+  value: string;
+  category: string;
+  confidence: string;
+  source: string;
+  comment: string | null;
+  first_seen: string;
+  last_seen: string;
+  created_by_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ThreatIndicatorListResponse {
+  items: ThreatIndicator[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
 }
 
 export interface IncidentNote {
@@ -281,6 +334,7 @@ export interface IncidentNote {
   incident_id: string;
   author_user_id: string | null;
   author_username: string | null;
+  kind: string;
   content: string;
   created_at: string;
   updated_at: string;
@@ -306,6 +360,7 @@ export interface TimelineResponse {
 export interface IncidentDetail extends IncidentSummary {
   alerts: StoredAlertSummary[];
   notes: IncidentNote[];
+  evidence: IncidentEvidence[];
   timeline: TimelineEvent[];
   allowed_statuses: string[];
 }
@@ -325,10 +380,13 @@ export interface IncidentStatistics {
   investigating: number;
   resolved: number;
   closed: number;
+  contained: number;
+  false_positive: number;
   critical: number;
   high: number;
   medium: number;
   low: number;
+  informational: number;
   unassigned: number;
   created_in_range: number;
   range_start: string | null;

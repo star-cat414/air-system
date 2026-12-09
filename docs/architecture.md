@@ -155,3 +155,15 @@ and audit history from `GET /api/audit-logs`; charts (Recharts) render only
 real API data. The design system is token-based (`src/app/globals.css`)
 with dark/light themes, a collapsible sidebar, global search, notification
 panel and profile menu. See `docs/frontend-guide.md`.
+
+## Investigation & threat intelligence (Phase 11)
+
+Analyst investigation reuses the Phase 6 incident workspace: lifecycle extended with
+`contained`/`false_positive` (explanation required, admin-only reopen) and an
+`informational` severity tier, evidence references (`incident_evidence`, validated
+metadata only — no file uploads), note kinds with author/admin editing, and a merged
+timeline (audit events + associated alerts + linked response actions). IP investigation
+(`GET /api/investigation/ip`) reads only locally stored telemetry; threat indicators
+(`threat_indicators`) are manual or telemetry-derived with no external providers and no
+lab data leaving the system. Investigation pages never execute firewall actions —
+responses remain exclusively with the Phase 9 engine.

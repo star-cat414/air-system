@@ -4,19 +4,19 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 10 status:** Phases 3–9 plus a modern colorful SOC dashboard — midnight-navy design
-> system with dark/light themes, collapsible sidebar, global search, notification panel and
-> profile menu, Recharts-powered Overview/Reports over a new read-only
-> `GET /api/dashboard/overview` aggregate, dedicated Response Center and Response History
-> pages, a real Audit Logs page (`GET /api/audit-logs`), honest System Health probes, and
-> restyled Alerts/Incidents/Firewall/Policies pages. All data is real API data; nothing is
-> fabricated and the browser still only ever talks to FastAPI.
+> **Phase 11 status:** Phases 3–10 plus the Incident Investigation & Threat Intelligence
+> Center — extended incident lifecycle (`contained`, `false_positive` with required
+> explanation, `informational` severity), investigation progress, note kinds with
+> author/admin editing, validated evidence references, a merged real-evidence timeline
+> (audit + alerts + response actions), IP investigation from locally observed telemetry,
+> locally managed threat indicators (manual + sync-from-alerts derivation, no external
+> providers), and response-history integration on the incident detail page. Investigation
+> never executes firewall actions and never bypasses the Phase 9 response engine.
 >
-> Phase 10 is verified by backend tests for the new aggregate/audit endpoints, frontend
-> lint/typecheck/build, and a live page-render smoke test. See
-> [`docs/frontend-guide.md`](docs/frontend-guide.md) and
-> [`docs/phase-10-verification-report.md`](docs/phase-10-verification-report.md);
-> [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) for response modes.
+> Phase 11 is verified by backend tests, frontend lint/typecheck/build and a live smoke
+> test. See [`docs/phase-11-verification-report.md`](docs/phase-11-verification-report.md),
+> [`docs/incident-management.md`](docs/incident-management.md) and
+> [`docs/frontend-guide.md`](docs/frontend-guide.md).
 
 ## Stack
 
@@ -112,7 +112,8 @@ automated-incident-response/
 │   ├── testing-plan.md
 │   ├── phase-9-verification-report.md
 │   ├── frontend-guide.md
-│   └── phase-10-verification-report.md
+│   ├── phase-10-verification-report.md
+│   └── phase-11-verification-report.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -327,7 +328,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–10 scope
+## Phase 3–11 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -402,6 +403,16 @@ profile/theme/notification preferences, an alerts category filter and detail dra
 two additive read-only endpoints (`GET /api/dashboard/overview`, `GET /api/audit-logs`). No
 mock/demo data is used anywhere. See `docs/frontend-guide.md`.
 
+Phase 11 delivered: investigation workspace upgrades on the Phase 6 incident system — lifecycle
+extended with `contained` and explanation-required `false_positive` (admin-only reopen), an
+`informational` severity tier, investigation-progress tracking, destination-IP filtering,
+note kinds (`note`/`finding`/`false_positive`) with author/admin editing, validated evidence
+references (`incident_evidence`), a merged audit+alert+response timeline, IP investigation from
+observed telemetry (`GET /api/investigation/ip`), and locally managed threat indicators
+(`incident_evidence`/`threat_indicators` via migration `f8b3d9e2c6a4`) with telemetry sync —
+no external intelligence services, no firewall execution from investigation pages. See
+`docs/phase-11-verification-report.md`.
+
 Not delivered: automated incident creation/correlation, backend PDF generation (browser print
 instead) and Docker. Phase 5
 adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
@@ -452,4 +463,5 @@ executing/unblock-pending statuses). No existing alert rows are modified or dele
 - [Phase 9 verification report](docs/phase-9-verification-report.md)
 - [Frontend guide](docs/frontend-guide.md)
 - [Phase 10 verification report](docs/phase-10-verification-report.md)
+- [Phase 11 verification report](docs/phase-11-verification-report.md)
 - [Agent/coding rules](AGENTS.md)

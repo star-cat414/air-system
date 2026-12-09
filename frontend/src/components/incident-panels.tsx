@@ -528,7 +528,8 @@ export function IncidentNoteForm({ incidentId }: { incidentId: string }) {
     setPending(true);
     setMessage(null);
     setTone(null);
-    const result = await mutate(`/api/incidents/${incidentId}/notes`, "POST", { content });
+    const kind = String(new FormData(form).get("kind") ?? "note");
+    const result = await mutate(`/api/incidents/${incidentId}/notes`, "POST", { content, kind });
     setPending(false);
     if (!result.ok) {
       setTone("error");
@@ -543,6 +544,14 @@ export function IncidentNoteForm({ incidentId }: { incidentId: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-3">
+      <div>
+        <label htmlFor="note-kind" className={labelClass}>Note type</label>
+        <select id="note-kind" name="kind" className={inputClass} defaultValue="note">
+          <option value="note">Note</option>
+          <option value="finding">Finding</option>
+          <option value="false_positive">False-positive explanation</option>
+        </select>
+      </div>
       <div>
         <label htmlFor="note-content" className={labelClass}>Add investigation note</label>
         <textarea
@@ -562,5 +571,153 @@ export function IncidentNoteForm({ incidentId }: { incidentId: string }) {
         <FormMessage message={message} tone={tone} />
       </div>
     </form>
+  );
+}
+
+
+export function EditNoteButton({
+  incidentId,
+  noteId,
+  currentContent,
+}: {
+  incidentId: string;
+  noteId: string;
+  currentContent: string;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function handleEdit() {
+    const next = window.prompt("Edit investigation note:", currentContent);
+    if (next === null) return;
+    if (!next.trim()) {
+      setMessage("Note content must not be empty.");
+      return;
+    }
+    setPending(true);
+    setMessage(null);
+    const result = await mutate(`/api/incidents/${incidentId}/notes/${noteId}`, "PUT", {
+      content: next.trim(),
+    });
+    setPending(false);
+    if (!result.ok) {
+      setMessage(result.message);
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void handleEdit()}
+        disabled={pending}
+        className="text-[11px] font-medium text-soc-accent hover:text-soc-text disabled:opacity-60"
+      >
+        {pending ? "Saving?" : "Edit"}
+      </button>
+      <FormMessage message={message} tone="error" />
+    </span>
+  );
+}
+
+export function EvidenceForm({ incidentId }: { incidentId: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [tone, setTone] = useState<"ok" | "error" | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const get = (key: string) => String(data.get(key) ?? "").trim();
+    setPending(true);
+    setMessage(null);
+    setTone(null);
+    const result = await mutate(`/api/incidents/${incidentId}/evidence`, "POST", {
+      kind: get("kind"),
+      reference: get("reference"),
+      ...(get("description") ? { description: get("description") } : {}),
+    });
+    setPending(false);
+    if (!result.ok) {
+      setTone("error");
+      setMessage(result.message);
+      return;
+    }
+    setTone("ok");
+    setMessage("Evidence reference added.");
+    form.reset();
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label htmlFor="evidence-kind" className={labelClass}>Evidence kind</label>
+        <select id="evidence-kind" name="kind" className={inputClass} defaultValue="alert_ref">
+          <option value="alert_ref">Wazuh alert reference</option>
+          <option value="ip">IP address</option>
+          <option value="domain">Domain</option>
+          <option value="url">URL</option>
+          <option value="hash">File hash</option>
+          <option value="log_ref">Log reference</option>
+          <option value="suricata_ref">Suricata event reference</option>
+          <option value="nginx_ref">Nginx access-log reference</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label htmlFor="evidence-reference" className={labelClass}>Reference *</label>
+        <input id="evidence-reference" name="reference" required maxLength={512} placeholder="Alert UUID / Wazuh ID / IP / log path:line" className={inputClass} />
+      </div>
+      <div className="sm:col-span-2">
+        <label htmlFor="evidence-description" className={labelClass}>Description (optional)</label>
+        <input id="evidence-description" name="description" maxLength={1000} className={inputClass} />
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={pending} className={submitClass}>
+          {pending ? "Adding?" : "Add evidence"}
+        </button>
+        <FormMessage message={message} tone={tone} />
+      </div>
+    </form>
+  );
+}
+
+export function EvidenceDeleteButton({
+  incidentId,
+  evidenceId,
+}: {
+  incidentId: string;
+  evidenceId: string;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  async function handleDelete() {
+    if (!window.confirm("Remove this evidence reference? The removal is recorded in the timeline.")) {
+      return;
+    }
+    setPending(true);
+    const result = await mutate(`/api/incidents/${incidentId}/evidence/${evidenceId}`, "DELETE");
+    setPending(false);
+    if (result.ok) {
+      router.refresh();
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleDelete()}
+      disabled={pending}
+      className="text-[11px] font-medium text-soc-amber hover:text-soc-red disabled:opacity-60"
+    >
+      {pending ? "Removing?" : "Remove"}
+    </button>
   );
 }

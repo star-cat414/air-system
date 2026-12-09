@@ -12,6 +12,7 @@ class AlertStatus(StrEnum):
 
 
 class IncidentSeverity(StrEnum):
+    INFORMATIONAL = "informational"
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -25,8 +26,12 @@ class IncidentStatus(StrEnum):
     NEW = "new"
     OPEN = "open"
     INVESTIGATING = "investigating"
+    # Phase 11 investigation lifecycle additions. "open" is retained for
+    # Phase 6 compatibility; contained/false_positive extend it.
+    CONTAINED = "contained"
     RESOLVED = "resolved"
     CLOSED = "closed"
+    FALSE_POSITIVE = "false_positive"
 
 
 class BlockedIPSource(StrEnum):

@@ -120,6 +120,7 @@ export async function listExpiringBlocks(
 export async function listResponseActions(params: {
   action_type?: string;
   execution_status?: string;
+  incident_id?: string;
   page?: number;
   page_size?: number;
 } = {}): Promise<ResponseActionListResponse | null> {
@@ -128,6 +129,7 @@ export async function listResponseActions(params: {
       `/api/response/actions${query({
         action_type: params.action_type,
         execution_status: params.execution_status,
+        incident_id: params.incident_id,
         page: params.page,
         page_size: params.page_size,
       })}`,

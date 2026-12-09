@@ -30,6 +30,10 @@ class IncidentNote(Base):
             "length(btrim(content)) BETWEEN 1 AND 5000",
             name="content_length",
         ),
+        CheckConstraint(
+            "kind IN ('note', 'finding', 'false_positive')",
+            name="kind_valid",
+        ),
         Index("ix_incident_notes_incident_id", "incident_id"),
         Index("ix_incident_notes_created_at", "created_at"),
     )
@@ -51,6 +55,11 @@ class IncidentNote(Base):
         nullable=True,
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # Phase 11: note classification (general note, investigation finding, or
+    # the explanation recorded when marking an incident false positive).
+    kind: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="note", server_default=text("'note'")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

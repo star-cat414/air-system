@@ -90,6 +90,7 @@ const QUERY_KEYS = [
   "status",
   "incident_type",
   "source_ip",
+  "destination_ip",
   "assigned_user_id",
   "start_time",
   "end_time",
@@ -135,6 +136,7 @@ async function IncidentsDashboard({
     status: single(params, "status"),
     incident_type: single(params, "incident_type"),
     source_ip: single(params, "source_ip"),
+    destination_ip: single(params, "destination_ip"),
     assigned_user_id: single(params, "assigned_user_id"),
     start_time: startIso,
     end_time: endIso,
@@ -221,6 +223,7 @@ async function IncidentsDashboard({
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
+              <option value="informational">Informational</option>
             </select>
           </div>
           <div>
@@ -230,8 +233,10 @@ async function IncidentsDashboard({
               <option value="new">New</option>
               <option value="open">Open</option>
               <option value="investigating">Investigating</option>
+              <option value="contained">Contained</option>
               <option value="resolved">Resolved</option>
               <option value="closed">Closed</option>
+              <option value="false_positive">False positive</option>
             </select>
           </div>
           <div>
@@ -241,6 +246,10 @@ async function IncidentsDashboard({
           <div>
             <label htmlFor="source_ip" className={labelClass}>Source IP</label>
             <input id="source_ip" name="source_ip" type="text" placeholder="203.0.113.50" defaultValue={single(params, "source_ip") ?? ""} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="destination_ip" className={labelClass}>Destination IP</label>
+            <input id="destination_ip" name="destination_ip" type="text" placeholder="192.0.2.10" defaultValue={single(params, "destination_ip") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="assigned_user_id" className={labelClass}>Assigned user</label>
@@ -304,6 +313,8 @@ async function IncidentsDashboard({
                   <th scope="col" className="px-4 py-3 font-medium">Status</th>
                   <th scope="col" className="px-4 py-3 font-medium">Type</th>
                   <th scope="col" className="px-4 py-3 font-medium">Source IP</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Destination IP</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Progress</th>
                   <th scope="col" className="px-4 py-3 font-medium">Assigned</th>
                   <th scope="col" className="px-4 py-3 font-medium">First seen</th>
                   <th scope="col" className="px-4 py-3 font-medium">Last seen</th>
@@ -336,6 +347,13 @@ async function IncidentsDashboard({
                     </td>
                     <td className="px-4 py-3 text-xs text-soc-muted">{incident.incident_type}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{incident.source_ip ?? "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{incident.destination_ip ?? "-"} </td>
+                    <td className="px-4 py-3">
+                      <span className="block h-1.5 w-16 overflow-hidden rounded-full bg-soc-line">
+                        <span className="block h-full bg-gradient-to-r from-blue-500 to-violet-500" style={{ width: `${incident.progress_pct}%` }} />
+                      </span>
+                      <span className="mt-1 block font-mono text-[9px] text-soc-faint">{incident.progress_pct}%</span>
+                    </td>
                     <td className="px-4 py-3 text-xs text-soc-muted">{incident.assigned_user?.username ?? "Unassigned"}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(incident.first_seen)}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(incident.last_seen)}</td>

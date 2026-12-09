@@ -46,6 +46,15 @@ function resolveTarget(method: string, segments: string[]): RouteTarget | null {
   if (method === "POST" && segments.length === 2 && second === "notes") {
     return { method, path: `/api/incidents/${first}/notes` };
   }
+  if (method === "PUT" && segments.length === 3 && second === "notes" && third && UUID_PATTERN.test(third)) {
+    return { method, path: `/api/incidents/${first}/notes/${third}` };
+  }
+  if (method === "POST" && segments.length === 2 && second === "evidence") {
+    return { method, path: `/api/incidents/${first}/evidence` };
+  }
+  if (method === "DELETE" && segments.length === 3 && second === "evidence" && third && UUID_PATTERN.test(third)) {
+    return { method, path: `/api/incidents/${first}/evidence/${third}` };
+  }
   if (
     method === "DELETE" &&
     segments.length === 3 &&

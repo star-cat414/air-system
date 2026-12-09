@@ -27,10 +27,13 @@ from app.schemas.incident import (
     AssociateAlertsRequest,
     IncidentAssignRequest,
     IncidentCreateRequest,
+    IncidentEvidenceCreateRequest,
+    IncidentEvidenceRead,
     IncidentDetail,
     IncidentListResponse,
     IncidentNoteCreateRequest,
     IncidentNoteRead,
+    IncidentNoteUpdateRequest,
     IncidentStatistics,
     IncidentStatusRequest,
     IncidentSummary,
@@ -274,9 +277,72 @@ def create_note(
         actor=user,
         content=payload.content,
         ip_address=safe_client_ip(request),
+        kind=payload.kind,
     )
     session.commit()
     return note
+
+
+@router.put("/{incident_id}/notes/{note_id}", response_model=IncidentNoteRead, summary="Edit an investigation note")
+def edit_note(
+    incident_id: uuid.UUID,
+    note_id: uuid.UUID,
+    payload: IncidentNoteUpdateRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.INCIDENTS_UPDATE)),
+) -> IncidentNoteRead:
+    incident = incident_service.get_incident_or_404(session, incident_id)
+    note = incident_service.edit_note(
+        session, incident, note_id, actor=user, content=payload.content,
+        kind=payload.kind, ip_address=safe_client_ip(request),
+    )
+    session.commit()
+    return note
+
+
+@router.post("/{incident_id}/evidence", response_model=IncidentEvidenceRead, summary="Add evidence reference", status_code=201)
+def create_evidence(
+    incident_id: uuid.UUID,
+    payload: IncidentEvidenceCreateRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.INCIDENTS_UPDATE)),
+) -> IncidentEvidenceRead:
+    incident = incident_service.get_incident_or_404(session, incident_id)
+    item = incident_service.create_evidence(
+        session, incident, actor=user, kind=payload.kind,
+        reference=payload.reference, description=payload.description,
+        ip_address=safe_client_ip(request),
+    )
+    session.commit()
+    return item
+
+
+@router.get("/{incident_id}/evidence", response_model=list[IncidentEvidenceRead], summary="List incident evidence")
+def list_evidence(
+    incident_id: uuid.UUID,
+    session: Session = Depends(get_db),
+    _: User = Depends(require_permissions(Permission.INCIDENTS_READ)),
+) -> list[IncidentEvidenceRead]:
+    incident = incident_service.get_incident_or_404(session, incident_id)
+    return incident_service.list_evidence(session, incident)
+
+
+@router.delete("/{incident_id}/evidence/{evidence_id}", summary="Remove an evidence reference")
+def delete_evidence(
+    request: Request,
+    incident_id: uuid.UUID,
+    evidence_id: uuid.UUID,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.INCIDENTS_UPDATE)),
+) -> dict[str, bool]:
+    incident = incident_service.get_incident_or_404(session, incident_id)
+    incident_service.delete_evidence(
+        session, incident, evidence_id, actor=user, ip_address=safe_client_ip(request)
+    )
+    session.commit()
+    return {"deleted": True}
 
 
 @router.get("/{incident_id}/timeline", response_model=TimelineResponse, summary="Get incident timeline")

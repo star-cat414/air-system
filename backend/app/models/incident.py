@@ -27,6 +27,7 @@ from app.models.base import utc_now
 if TYPE_CHECKING:
     from app.models.alert import Alert
     from app.models.blocked_ip import BlockedIP
+    from app.models.incident_evidence import IncidentEvidence
     from app.models.incident_note import IncidentNote
     from app.models.response_action import ResponseAction
     from app.models.user import User
@@ -36,11 +37,11 @@ class Incident(Base):
     __tablename__ = "incidents"
     __table_args__ = (
         CheckConstraint(
-            "severity IN ('low', 'medium', 'high', 'critical')",
+            "severity IN ('informational', 'low', 'medium', 'high', 'critical')",
             name="severity_valid",
         ),
         CheckConstraint(
-            "status IN ('new', 'open', 'investigating', 'resolved', 'closed')",
+            "status IN ('new', 'open', 'investigating', 'contained', 'resolved', 'closed', 'false_positive')",
             name="status_valid",
         ),
         Index("ix_incidents_status", "status"),
@@ -144,6 +145,11 @@ class Incident(Base):
         back_populates="incidents",
     )
     notes: Mapped[list[IncidentNote]] = relationship(
+        back_populates="incident",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    evidence_items: Mapped[list[IncidentEvidence]] = relationship(
         back_populates="incident",
         cascade="all, delete-orphan",
         passive_deletes=True,

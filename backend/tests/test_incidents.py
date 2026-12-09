@@ -170,7 +170,7 @@ def create_incident(api: TestClient, headers: dict[str, str], **overrides: Any) 
 
 def test_severity_suggestion_mapping() -> None:
     assert [suggest_severity(level) for level in (0, 6, 7, 9, 10, 11, 12, 15)] == [
-        "low", "low", "medium", "medium", "high", "high", "critical", "critical",
+        "informational", "low", "medium", "medium", "high", "high", "critical", "critical",
     ]
 
 
@@ -195,7 +195,7 @@ def test_create_incident_manual_and_from_alerts(
     assert detail.status_code == 200, detail.text
     body = detail.json()
     assert [a["wazuh_alert_id"] for a in body["alerts"]] == ["wazuh-a1"]
-    assert body["allowed_statuses"] == ["investigating", "open"]
+    assert body["allowed_statuses"] == ["false_positive", "investigating", "open"]
     audit = db_session.scalar(
         select(AuditLog).where(
             AuditLog.action == "incident.created",

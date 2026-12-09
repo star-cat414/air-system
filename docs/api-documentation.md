@@ -78,3 +78,20 @@ Reads `firewall:read`; execute `firewall:execute`:
 | `POST /response/actions/{id}/retry-unblock` | `firewall:execute` | Manual retry of an expired block's unblock |
 
 See `docs/automated-response-workflow.md`.
+
+## Investigation & threat intelligence (Phase 11)
+| Endpoint | Auth | Description |
+|---|---|---|
+| `GET /investigation/ip?address=` | `incidents:read` | Locally observed telemetry for an IP: classification, counts, categories, recent alerts/incidents/responses, firewall block status |
+| `GET /threat-intel/indicators` | `incidents:read` | List indicators (`kind`, `category`, `confidence`, `search`) |
+| `POST /threat-intel/indicators` | `incidents:update` | Create manual indicator (validated per kind; duplicate → 409) |
+| `PUT /threat-intel/indicators/{id}` | `incidents:update` | Update category/confidence/source/comment |
+| `DELETE /threat-intel/indicators/{id}` | `incidents:update` | Delete indicator (audit preserved) |
+| `POST /threat-intel/sync-from-alerts` | `incidents:update` | Derive/update IP indicators from stored alerts (30d, ≥3 events) |
+| `POST/GET /incidents/{id}/evidence` | update/read | Add/list validated evidence references |
+| `DELETE /incidents/{id}/evidence/{evidence_id}` | `incidents:update` | Remove evidence reference (timeline-audited) |
+| `PUT /incidents/{id}/notes/{note_id}` | `incidents:update` | Edit own note (or admin); audited |
+
+Incident lifecycle additionally allows `contained` and explanation-required
+`false_positive` (admin-only reopen), severity `informational`, list filter
+`destination_ip`, and responses include `progress_pct`.

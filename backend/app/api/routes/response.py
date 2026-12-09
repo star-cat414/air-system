@@ -113,6 +113,7 @@ def disable_auto_block(
 def list_response_actions(
     action_type: str | None = Query(default=None, max_length=32),
     execution_status: str | None = Query(default=None, max_length=32),
+    incident_id: uuid.UUID | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     session: Session = Depends(get_db),
@@ -120,7 +121,7 @@ def list_response_actions(
 ) -> ResponseActionListResponse:
     return response_engine.list_actions(
         session, action_type=action_type, execution_status=execution_status,
-        page=page, page_size=page_size,
+        incident_id=incident_id, page=page, page_size=page_size,
     )
 
 

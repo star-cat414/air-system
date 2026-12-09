@@ -470,6 +470,7 @@ def list_actions(
     *,
     action_type: str | None = None,
     execution_status: str | None = None,
+    incident_id: uuid.UUID | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> ResponseActionListResponse:
@@ -478,6 +479,8 @@ def list_actions(
         conditions.append(ResponseAction.action_type == action_type)
     if execution_status:
         conditions.append(ResponseAction.execution_status == execution_status)
+    if incident_id is not None:
+        conditions.append(ResponseAction.incident_id == incident_id)
     total = session.scalar(select(func.count()).select_from(ResponseAction).where(*conditions)) or 0
     rows = session.scalars(
         select(ResponseAction)
