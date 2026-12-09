@@ -14,9 +14,15 @@ from app.schemas.base import InputModel, ORMModel
 
 
 class ResponseActionCreate(InputModel):
-    incident_id: UUID
+    incident_id: UUID | None = None
     action_type: ResponseActionType
-    target_ip: IPvAnyAddress
+    target_ip: IPvAnyAddress | None = None
+    policy_id: UUID | None = None
+    alert_id: UUID | None = None
+    decision_type: str | None = Field(default=None, max_length=32)
+    reason: str | None = None
+    evaluation_details: dict[str, Any] | None = None
+    dedupe_key: str | None = Field(default=None, max_length=128)
     execution_status: ResponseExecutionStatus = ResponseExecutionStatus.PENDING
     execution_mode: ResponseExecutionMode = ResponseExecutionMode.MANUAL
     requested_by: UUID | None = None

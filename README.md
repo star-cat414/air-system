@@ -4,18 +4,19 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 6 status:** Phases 3–5 plus incident management — create incidents manually or from
-> stored alerts, associate alerts, assign analysts/operators/admins, append-only investigation
-> notes, a validated status lifecycle (new → open/investigating → resolved → closed, with
-> admin-only reopening of closed incidents), timeline and statistics APIs, and a protected
-> Next.js Incidents workspace. Firewall execution, automated response, the policy engine and
-> reports remain intentionally unimplemented and are labelled as future work.
+> **Phase 7 status:** Phases 3–6 plus a decision-only policy engine — declarative validated
+> conditions (rule level/IDs, source/destination IP & CIDR, protocol, source type/category,
+> repeated-alert thresholds, incident context), deterministic priority/conflict handling with
+> full explanations, protected-IP safety suppression, approval-required decisions, optional
+> auto-evaluation of newly ingested alerts, and a protected Next.js Policies workspace.
+> Recommendations are recorded dry-run and **never executed**; firewall execution, automated
+> blocking, the policy *execution* engine and reports remain later phases.
 >
-> Phase 6 is verified by automated tests against a disposable PostgreSQL database. See
-> [`docs/incident-management.md`](docs/incident-management.md) for the lifecycle, severity model,
-> incident numbering, assignment rules and endpoints;
-> [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md) for the
-> alert pipeline, and [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for Wazuh
+> Phase 7 is verified by automated tests against a disposable PostgreSQL database. See
+> [`docs/policy-engine.md`](docs/policy-engine.md) for conditions, conflict rules, IP safety,
+> endpoints and scheduling; [`docs/incident-management.md`](docs/incident-management.md) for
+> incidents; [`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md)
+> for the alert pipeline; and [`docs/wazuh-integration.md`](docs/wazuh-integration.md) for Wazuh
 > connectivity/certificate checks.
 
 ## Stack
@@ -103,7 +104,8 @@ automated-incident-response/
 │   ├── phase-1.md
 │   ├── wazuh-integration.md
 │   ├── alert-ingestion-and-normalization.md
-│   └── incident-management.md
+│   ├── incident-management.md
+│   └── policy-engine.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -318,7 +320,7 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3, Phase 4, Phase 5 and Phase 6 scope
+## Phase 3–7 scope
 
 Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
 for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
@@ -354,20 +356,32 @@ assignment validation (active Analyst/Operator/Admin only), append-only investig
 and a chronological timeline backed by the existing audit log — plus the Next.js Incidents
 list/detail workspace. See [`docs/incident-management.md`](docs/incident-management.md).
 
-Not delivered: firewall/SSH command execution, automated blocking, the policy engine,
+Phase 7 delivered: the decision-only policy engine — policy CRUD/enable/disable/soft-delete with
+versioning and audit history (admin manages; Analyst/Operator read), a safe declarative
+condition system, deterministic priority-ordered evaluation with exclusions, thresholds,
+cooldowns, an explicit conflict rule (same-priority conflicting actions → `NO_ACTION`), IP
+safety suppression for protected/invalid/missing targets, explainable dry-run decisions stored
+as `policy_evaluation` response actions (including `REQUIRE_APPROVAL` → approve/reject, still
+never executed), evaluation listing/detail APIs, optional auto-evaluation of newly ingested
+alerts (`POLICY_AUTO_EVALUATION_ENABLED`), and the Next.js Policies workspace. See
+[`docs/policy-engine.md`](docs/policy-engine.md).
+
+Not delivered: firewall/SSH command execution, automated blocking/unblocking execution,
 automated incident creation/correlation, report generation and Docker. Phase 5 adds one additive
 Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific columns on `alerts`;
 Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle status constraint and
-the append-only `incident_notes` table). No existing alert rows are modified or deleted.
+the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508` (policy conditions/priority/
+versioning, decision-record fields on `response_actions`). No existing alert rows are modified
+or deleted.
 
 ## Manual remaining setup
 
 1. Create the `automated_incident_response` database and `air_user` role (see
    [`docs/database-setup.md`](docs/database-setup.md)).
 2. Set `DATABASE_URL` and a generated `JWT_SECRET_KEY` in `backend/.env`.
-3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5 and Phase 6
-   migrations (all additive; approve the development-database upgrade explicitly — the test
-   suite applies migrations to the disposable `_test` database automatically).
+3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5, Phase 6 and
+   Phase 7 migrations (all additive; approve the development-database upgrade explicitly — the
+   test suite applies migrations to the disposable `_test` database automatically).
 4. Run `python -m app.cli.create_admin` to create the first administrator.
 5. Restart the backend and confirm `/api/system/database-health` reports `connected`.
 6. Set the `WAZUH_*` variables in `backend/.env`, install/point to the Wazuh CA, and run the
@@ -390,4 +404,5 @@ the append-only `incident_notes` table). No existing alert rows are modified or 
 - [Wazuh integration and connectivity checks](docs/wazuh-integration.md)
 - [Alert ingestion and normalization](docs/alert-ingestion-and-normalization.md)
 - [Incident management](docs/incident-management.md)
+- [Policy engine (decision-only)](docs/policy-engine.md)
 - [Agent/coding rules](AGENTS.md)

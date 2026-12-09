@@ -44,6 +44,27 @@ class BlockedIPStatus(StrEnum):
 class ResponseActionType(StrEnum):
     BLOCK_IP = "block_ip"
     UNBLOCK_IP = "unblock_ip"
+    # Phase 7: policy-engine decision records. Recommendations/decisions are
+    # recorded with execution_mode='dry_run' and are never executed in Phase 7.
+    POLICY_EVALUATION = "policy_evaluation"
+
+
+class PolicyActionType(StrEnum):
+    BLOCK_IP = "block_ip"
+    UNBLOCK_IP = "unblock_ip"
+    LOG_ONLY = "log_only"
+    IGNORE = "ignore"
+    CREATE_INCIDENT = "create_incident"
+
+
+class DecisionType(StrEnum):
+    NO_ACTION = "no_action"
+    IGNORE = "ignore"
+    LOG_ONLY = "log_only"
+    CREATE_INCIDENT = "create_incident"
+    REQUIRE_APPROVAL = "require_approval"
+    RECOMMEND_BLOCK = "recommend_block"
+    RECOMMEND_UNBLOCK = "recommend_unblock"
 
 
 class ResponseExecutionStatus(StrEnum):
@@ -52,6 +73,11 @@ class ResponseExecutionStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     SKIPPED = "skipped"
+    # Phase 7 decision lifecycle (no execution happens in this phase).
+    PENDING_APPROVAL = "pending_approval"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    NOT_APPLICABLE = "not_applicable"
 
 
 class ResponseExecutionMode(StrEnum):

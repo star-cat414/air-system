@@ -295,6 +295,14 @@ export interface TimelineEvent {
   created_at: string;
 }
 
+export interface TimelineResponse {
+  items: TimelineEvent[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
 export interface IncidentDetail extends IncidentSummary {
   alerts: StoredAlertSummary[];
   notes: IncidentNote[];
@@ -332,4 +340,64 @@ export interface AssignableUser {
   username: string;
   email: string;
   roles: string[];
+}
+
+export interface PolicySummary {
+  id: string;
+  name: string;
+  description: string | null;
+  severity_threshold: number;
+  max_alert_count: number;
+  time_window_seconds: number;
+  action_type: string;
+  is_enabled: boolean;
+  requires_approval: boolean;
+  priority: number;
+  policy_category: string | null;
+  conditions: Record<string, unknown> | null;
+  excluded_source_ips: string[];
+  excluded_destination_ips: string[];
+  cooldown_seconds: number | null;
+  version: number;
+  last_triggered_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PolicyListResponse {
+  items: PolicySummary[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface PolicyDecision {
+  decision_id: string;
+  matched_policy_id: string | null;
+  matched_policy_name: string | null;
+  policy_version: number | null;
+  alert_id: string | null;
+  wazuh_alert_id: string | null;
+  incident_id: string | null;
+  target_ip: string | null;
+  decision_type: string;
+  intended_action: string | null;
+  reason: string;
+  approval_required: boolean;
+  execution_status: string;
+  execution_mode: string;
+  evaluation_timestamp: string;
+  executed_at: string | null;
+  result: string | null;
+  explanation: Record<string, unknown>;
+}
+
+export interface EvaluationListResponse {
+  items: PolicyDecision[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
 }

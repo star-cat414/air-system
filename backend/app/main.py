@@ -19,10 +19,10 @@ logger = logging.getLogger("air.app")
 API_DESCRIPTION = """
 Central control-plane API for the Automated Incident Response System.
 
-**Phase 6 scope:** the Phase 5 control plane plus incident management — manual/alert-driven
-incident creation, alert association, assignment, investigation notes, a validated status
-lifecycle, timeline/statistics APIs, and the SOC Incidents workspace. Firewall execution and
-automated response remain intentionally disabled.
+**Phase 7 scope:** the Phase 6 control plane plus a decision-only policy engine — declarative
+conditions, deterministic explainable evaluations, protected-IP safety checks, approval-required
+decisions, optional auto-evaluation of ingested alerts, and the SOC Policies workspace.
+Recommendations are never executed; firewall execution remains a later phase.
 """
 
 OPENAPI_TAGS = [
@@ -57,6 +57,13 @@ OPENAPI_TAGS = [
         "description": (
             "Incident lifecycle, alert association, assignment, investigation "
             "notes, timeline and statistics."
+        ),
+    },
+    {
+        "name": "policies",
+        "description": (
+            "Policy management, deterministic dry-run evaluation, explainable "
+            "decisions and approval workflow. No action is executed."
         ),
     },
 ]

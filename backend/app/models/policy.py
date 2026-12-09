@@ -24,6 +24,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -46,10 +47,17 @@ class Policy(Base):
             name="time_window_positive",
         ),
         CheckConstraint(
-            "action_type IN ('block_ip', 'unblock_ip')",
+            "action_type IN ('block_ip', 'unblock_ip', 'log_only', 'ignore', 'create_incident')",
             name="action_type_valid",
         ),
+        CheckConstraint("priority BETWEEN 0 AND 1000", name="priority_range"),
+        CheckConstraint(
+            "cooldown_seconds IS NULL OR cooldown_seconds >= 0",
+            name="cooldown_non_negative",
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
         Index("ix_policies_is_enabled", "is_enabled"),
+        Index("ix_policies_priority", "priority"),
         Index("ix_policies_created_by", "created_by"),
     )
 
@@ -76,6 +84,24 @@ class Policy(Base):
         nullable=False,
         default=True,
         server_default=text("true"),
+    )
+    # Phase 7 engine extensions. `conditions` is a validated declarative JSON
+    # document (never executable code); the legacy threshold columns remain
+    # the fallback when a specific condition is absent. Higher priority is
+    # evaluated first; ties break by created_at/id (see policy evaluator).
+    priority: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=100, server_default=text("100")
+    )
+    policy_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    conditions: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    excluded_source_ips: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    excluded_destination_ips: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    cooldown_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    last_triggered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),

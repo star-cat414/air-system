@@ -21,7 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,13 +36,20 @@ class ResponseAction(Base):
     __tablename__ = "response_actions"
     __table_args__ = (
         CheckConstraint(
-            "action_type IN ('block_ip', 'unblock_ip')",
+            "action_type IN ('block_ip', 'unblock_ip', 'policy_evaluation')",
             name="action_type_valid",
         ),
         CheckConstraint(
             "execution_status IN "
-            "('pending', 'running', 'succeeded', 'failed', 'skipped')",
+            "('pending', 'running', 'succeeded', 'failed', 'skipped', "
+            "'pending_approval', 'approved', 'rejected', 'not_applicable')",
             name="execution_status_valid",
+        ),
+        CheckConstraint(
+            "decision_type IS NULL OR decision_type IN "
+            "('no_action', 'ignore', 'log_only', 'create_incident', "
+            "'require_approval', 'recommend_block', 'recommend_unblock')",
+            name="decision_type_valid",
         ),
         CheckConstraint(
             "execution_mode IN ('manual', 'automatic', 'dry_run')",
@@ -52,6 +59,9 @@ class ResponseAction(Base):
         Index("ix_response_actions_requested_by", "requested_by"),
         Index("ix_response_actions_execution_status", "execution_status"),
         Index("ix_response_actions_created_at", "created_at"),
+        Index("ix_response_actions_policy_id", "policy_id"),
+        Index("ix_response_actions_alert_id", "alert_id"),
+        Index("ix_response_actions_decision_type", "decision_type"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -60,13 +70,31 @@ class ResponseAction(Base):
         default=uuid.uuid4,
         server_default=text("gen_random_uuid()"),
     )
-    incident_id: Mapped[uuid.UUID] = mapped_column(
+    # Phase 7: policy decisions may exist before/without an incident and may
+    # have no target IP (e.g. NO_ACTION, LOG_ONLY), so both links are nullable
+    # for policy_evaluation rows. Legacy rows always set them.
+    incident_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("incidents.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
     )
     action_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    target_ip: Mapped[str] = mapped_column(INET, nullable=False)
+    target_ip: Mapped[str | None] = mapped_column(INET, nullable=True)
+    # Phase 7 decision record fields (policy_evaluation rows only).
+    policy_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("policies.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    alert_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("alerts.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    decision_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evaluation_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(128), nullable=True, unique=True)
     execution_status: Mapped[str] = mapped_column(
         String(32),
         nullable=False,

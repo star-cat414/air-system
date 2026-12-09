@@ -42,6 +42,8 @@ from app.services.alert_ingestion.normalizer import (
     InvalidAlertDocument,
     normalize_for_ingestion,
 )
+from app.services.audit_service import record_audit_safely
+from app.services.policy_engine.evaluator import evaluate_alert as evaluate_policies_for_alert
 
 logger = logging.getLogger("air.alerts.ingestion")
 
@@ -160,14 +162,37 @@ def run_ingestion(
                     stats.invalid += 1
 
             unique, batch_duplicates = unique_in_batch(normalized)
-            inserted, db_duplicates, insert_failed = _insert_batch(session, unique)
-            stats.inserted += inserted
+            inserted_alerts, db_duplicates, insert_failed = _insert_batch(session, unique)
+            stats.inserted += len(inserted_alerts)
             stats.duplicates += batch_duplicates + db_duplicates
             stats.failed += insert_failed
             stats.processed += len(normalized)
 
             # Commit per batch: completed pages survive a later upstream failure.
             session.commit()
+
+            # Phase 7: optionally evaluate newly inserted alerts. Failures are
+            # recorded and never roll back or stop ingestion.
+            if settings.policy_auto_evaluation_enabled and inserted_alerts:
+                for inserted_alert in inserted_alerts:
+                    try:
+                        evaluate_policies_for_alert(
+                            session,
+                            inserted_alert,
+                            settings=settings,
+                            trigger="automatic",
+                        )
+                        session.commit()
+                    except Exception as exc:  # noqa: BLE001 - isolate policy failures
+                        session.rollback()
+                        logger.warning("Automatic policy evaluation failed for an alert.")
+                        record_audit_safely(
+                            session,
+                            action="policy.evaluation_failed",
+                            resource_type="policy_evaluation",
+                            resource_id=str(inserted_alert.id),
+                            details={"error_class": type(exc).__name__},
+                        )
 
             if len(hits) < page_limit or offset >= total:
                 break
@@ -197,11 +222,11 @@ def run_ingestion(
 
 def _insert_batch(
     session: Session, alerts: list[NormalizedAlert]
-) -> tuple[int, int, int]:
-    """Insert new alerts. Returns ``(inserted, duplicates, failed)``."""
+) -> tuple[list[Alert], int, int]:
+    """Insert new alerts. Returns ``(inserted_alerts, duplicates, failed)``."""
 
     if not alerts:
-        return 0, 0, 0
+        return [], 0, 0
 
     identifiers = [deduplication_key(alert) for alert in alerts]
     existing = set(
@@ -221,32 +246,34 @@ def _insert_batch(
         selected.append(alert)
 
     if not selected:
-        return 0, duplicates, 0
+        return [], duplicates, 0
 
+    models = [_to_model(alert) for alert in selected]
     try:
         with session.begin_nested():
-            session.add_all([_to_model(alert) for alert in selected])
+            session.add_all(models)
             session.flush()
-        return len(selected), duplicates, 0
+        return list(models), duplicates, 0
     except IntegrityError:
         # A concurrent writer inserted at least one of these IDs. The savepoint
         # was rolled back; retry per alert so the rest of the batch persists.
         logger.info("Alert insert conflict; retrying the batch per alert.")
 
-    inserted = 0
+    inserted_alerts: list[Alert] = []
     failed = 0
     for alert in selected:
         try:
             with session.begin_nested():
-                session.add(_to_model(alert))
+                model = _to_model(alert)
+                session.add(model)
                 session.flush()
-            inserted += 1
+            inserted_alerts.append(model)
         except IntegrityError:
             duplicates += 1
         except SQLAlchemyError:
             failed += 1
             logger.warning("Failed to insert one alert (database error).")
-    return inserted, duplicates, failed
+    return inserted_alerts, duplicates, failed
 
 
 def _to_model(alert: NormalizedAlert) -> Alert:

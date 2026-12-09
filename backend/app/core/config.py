@@ -86,6 +86,12 @@ class Settings(BaseSettings):
     wazuh_sync_interval_seconds: int = Field(default=300, ge=30, le=86400)
     wazuh_sync_enabled: bool = False
 
+    # Policy engine (Phase 7). Auto-evaluation only *records decisions*; it
+    # never executes firewall or response actions.
+    policy_auto_evaluation_enabled: bool = False
+    protected_ips: list[str] = Field(default_factory=list)
+    protected_cidrs: list[str] = Field(default_factory=list)
+
     @field_validator("api_prefix")
     @classmethod
     def normalize_api_prefix(cls, value: str) -> str:
@@ -191,6 +197,38 @@ class Settings(BaseSettings):
         if not path.is_file():
             raise ValueError("WAZUH_CA_BUNDLE must point to an existing CA file.")
         return str(path)
+
+    @field_validator("protected_ips", "protected_cidrs", mode="before")
+    @classmethod
+    def parse_protected_networks(cls, value: object) -> object:
+        """Accept a JSON array or a comma-separated list from the environment."""
+
+        if isinstance(value, str) and not value.lstrip().startswith("["):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("protected_ips", "protected_cidrs")
+    @classmethod
+    def validate_protected_networks(cls, values: list[str], info: object) -> list[str]:
+        """Fail fast on invalid protected IP/CIDR configuration (never ignore)."""
+
+        import ipaddress
+
+        field_name = getattr(info, "field_name", "")
+        normalized: list[str] = []
+        for value in values:
+            text = str(value).strip()
+            if not text:
+                continue
+            try:
+                if field_name == "protected_cidrs" or "/" in text:
+                    normalized.append(str(ipaddress.ip_network(text, strict=False)))
+                else:
+                    normalized.append(str(ipaddress.ip_address(text)))
+            except ValueError:
+                label = "PROTECTED_CIDRS" if field_name == "protected_cidrs" else "PROTECTED_IPS"
+                raise ValueError(f"{label} contains an invalid IP or CIDR value.") from None
+        return normalized
 
     @field_validator("wazuh_connect_timeout", "wazuh_read_timeout")
     @classmethod
