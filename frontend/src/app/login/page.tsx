@@ -13,7 +13,7 @@ const foundationItems = [
   { label: "FastAPI control plane", value: "Ready", icon: Activity },
   { label: "JWT access tokens", value: "Enabled", icon: ShieldCheck },
   { label: "PostgreSQL audit trail", value: "Enabled", icon: Database },
-  { label: "Wazuh telemetry", value: "Later phase", icon: Network },
+  { label: "Wazuh telemetry", value: "Stored alerts", icon: Network },
 ] as const;
 
 export default function LoginPage() {
@@ -22,10 +22,10 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute left-1/2 top-0 h-px w-[70%] -translate-x-1/2 bg-gradient-to-r from-transparent via-soc-accent/30 to-transparent" />
       <div className="pointer-events-none absolute -left-32 bottom-[-10rem] size-[24rem] rounded-full bg-soc-accent/[0.04] blur-3xl" />
 
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-soc-line bg-soc-panel/85 shadow-[0_35px_100px_-45px_rgba(0,0,0,1)] backdrop-blur-xl lg:grid-cols-[1.08fr_0.92fr]">
-        <section className="relative hidden flex-col justify-between overflow-hidden border-r border-soc-line bg-[#071018] p-10 lg:flex">
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-soc-line bg-soc-panel shadow-[0_24px_60px_-24px_rgba(15,23,42,0.18)] lg:grid-cols-[1.08fr_0.92fr]">
+        <section className="relative hidden flex-col justify-between overflow-hidden border-r border-soc-line bg-gradient-to-br from-soc-accent/[0.08] via-soc-panel to-soc-violet/[0.07] p-10 lg:flex">
           <div
-            className="absolute inset-0 bg-[linear-gradient(rgba(34,211,238,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(34,211,238,0.035)_1px,transparent_1px)]"
+            className="absolute inset-0 bg-[linear-gradient(rgba(37,99,235,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(37,99,235,0.05)_1px,transparent_1px)]"
             style={{ backgroundSize: "32px 32px" }}
           />
           <div className="absolute -right-24 top-10 size-72 rounded-full bg-soc-accent/[0.07] blur-3xl" />
@@ -56,7 +56,7 @@ export default function LoginPage() {
               return (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between rounded-lg border border-soc-line/70 bg-black/20 px-3.5 py-3"
+                  className="flex items-center justify-between rounded-lg border border-soc-line/70 bg-soc-raised px-3.5 py-3"
                 >
                   <span className="flex items-center gap-2.5 text-xs text-soc-muted">
                     <Icon
@@ -79,7 +79,7 @@ export default function LoginPage() {
           <div className="mb-10 flex items-center justify-between lg:hidden">
             <BrandMark />
             <span className="rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-accent">
-              Phase 3
+              Secure sign-in
             </span>
           </div>
 

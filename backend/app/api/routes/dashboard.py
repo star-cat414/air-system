@@ -24,7 +24,7 @@ router = APIRouter(tags=["dashboard"])
     summary="Get SOC dashboard overview aggregates",
 )
 def dashboard_overview(
-    range_hours: int = Query(default=24),
+    range_hours: float = Query(default=24),
     session: Session = Depends(get_db),
     _: User = Depends(require_permissions(Permission.ALERTS_READ)),
 ) -> DashboardOverviewRead:

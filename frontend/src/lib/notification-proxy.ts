@@ -35,6 +35,14 @@ function resolveNotificationsTarget(method: string, segments: string[]): Target 
   if (method === "POST" && segments.length === 1 && segments[0] === "test-email") {
     return { method, path: "/api/notifications/test-email" };
   }
+  if (
+    method === "POST" &&
+    segments.length === 2 &&
+    segments[0] === "telegram" &&
+    segments[1] === "test"
+  ) {
+    return { method, path: "/api/notifications/telegram/test" };
+  }
   if (segments.length === 1 && segments[0] && UUID_PATTERN.test(segments[0])) {
     if (method === "DELETE") {
       return { method, path: `/api/notifications/${segments[0]}` };

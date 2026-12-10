@@ -171,7 +171,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">IP</th>
                   <th scope="col" className="px-4 py-3 font-medium">Status</th>
@@ -187,7 +187,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
                   <tr key={record.id} className="align-top">
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-soc-text">{record.ip_address}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${record.status === "active" ? "border-soc-red/30 bg-soc-red/10 text-soc-red" : "border-soc-line-strong bg-black/20 text-soc-muted"}`}>
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${record.status === "active" ? "border-soc-red/30 bg-soc-red/10 text-soc-red" : "border-soc-line-strong bg-soc-raised text-soc-muted"}`}>
                         {record.status}
                       </span>
                     </td>
@@ -235,7 +235,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">#</th>
                   <th scope="col" className="px-4 py-3 font-medium">To</th>
@@ -270,7 +270,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Action</th>
                   <th scope="col" className="px-4 py-3 font-medium">Target IP</th>
@@ -322,14 +322,14 @@ export default async function FirewallPage() {
         eyebrow="Operations"
         title="Firewall control"
         description="Ubuntu UFW state and controlled manual block/unblock through the restricted helper over verified SSH. Dry-run by default."
-        badge="Phase 8 · Restricted SSH"
+        badge="Restricted SSH"
       />
       <Suspense fallback={<FirewallSkeleton />}>
         <FirewallDashboard user={user} />
       </Suspense>
       <p className="mt-4 text-[11px] leading-5 text-soc-faint">
-        No automated incident-triggered firewall actions exist yet; policy decisions remain
-        recommendations until a later execution phase. Every attempt is audit-logged.
+        No incident-triggered firewall actions execute automatically from this page; policy decisions remain
+        recommendations until execution is approved through the gated response flow. Every attempt is audit-logged.
       </p>
     </>
   );

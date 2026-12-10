@@ -22,14 +22,14 @@ export const metadata: Metadata = {
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
 const CONFIDENCE_STYLES: Record<string, string> = {
-  high: "border-red-400/30 bg-red-500/10 text-red-300",
-  medium: "border-amber-400/30 bg-amber-400/10 text-amber-300",
-  low: "border-blue-400/30 bg-blue-500/10 text-blue-300",
+  high: "border-red-400/30 bg-red-500/10 text-red-600",
+  medium: "border-amber-400/30 bg-amber-400/10 text-amber-600",
+  low: "border-blue-400/30 bg-blue-500/10 text-blue-600",
 };
 
 function single(params: SearchParams, key: string): string | undefined {
@@ -169,7 +169,7 @@ async function ThreatDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Kind</th>
                   <th scope="col" className="px-4 py-3 font-medium">Value</th>
@@ -242,7 +242,7 @@ export default async function ThreatIntelPage({
         eyebrow="Operations"
         title="Threat intelligence"
         description="Locally observed and manually entered indicators. No external provider is contacted and no lab data leaves this system."
-        badge="Phase 11 · Local intel"
+        badge="Local intel"
       />
       <Suspense fallback={<TableSkeleton rows={6} />}>
         <ThreatDashboard params={params} user={user} />

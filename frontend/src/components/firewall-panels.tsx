@@ -8,7 +8,7 @@ import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
 import type { FirewallBlockResult } from "@/types";
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 const submitClass =

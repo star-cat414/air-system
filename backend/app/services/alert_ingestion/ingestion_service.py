@@ -45,6 +45,7 @@ from app.services.alert_ingestion.normalizer import (
 from app.services.audit_service import record_audit_safely
 from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClient
 from app.services import notification_service
+from app.services import correlation_service
 from app.services.policy_engine.evaluator import evaluate_alert as evaluate_policies_for_alert
 from app.services.response_engine import engine as response_engine
 
@@ -186,6 +187,18 @@ def run_ingestion(
                 except Exception:  # noqa: BLE001 - isolate notification failures
                     session.rollback()
                     logger.warning("Notification generation failed for ingested alerts.")
+
+            # Phase 16: opportunistic, deterministic incident correlation.
+            # Disabled by default; never executes a firewall/response action.
+            if settings.incident_auto_correlation_enabled and inserted_alerts:
+                try:
+                    correlation_service.correlate_alerts(
+                        session, inserted_alerts, settings=settings
+                    )
+                    session.commit()
+                except Exception:  # noqa: BLE001 - isolate correlation failures
+                    session.rollback()
+                    logger.warning("Automatic incident correlation failed for a batch.")
 
             # Phase 7: optionally evaluate newly inserted alerts. Failures are
             # recorded and never roll back or stop ingestion.

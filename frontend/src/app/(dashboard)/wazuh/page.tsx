@@ -13,10 +13,12 @@ import {
 import { MetricCard } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { WazuhSyncButton } from "@/components/wazuh-sync-button";
+import { WazuhSyncPanel } from "@/components/wazuh-sync-panel";
 import { requirePermission } from "@/lib/auth";
 import {
   getWazuhHealth,
   getWazuhManager,
+  getWazuhSyncStatus,
   listWazuhAgents,
   listWazuhAlerts,
 } from "@/services/wazuh";
@@ -35,14 +37,14 @@ const severityStyles: Record<WazuhSeverity, string> = {
   critical: "border-soc-red/30 bg-soc-red/10 text-soc-red",
   high: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   medium: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
-  low: "border-soc-line-strong bg-black/20 text-soc-muted",
+  low: "border-soc-line-strong bg-soc-raised text-soc-muted",
 };
 
 const agentStatusStyles: Record<string, string> = {
   active: "border-soc-green/25 bg-soc-green/10 text-soc-green",
   disconnected: "border-soc-red/25 bg-soc-red/10 text-soc-red",
   pending: "border-soc-amber/25 bg-soc-amber/10 text-soc-amber",
-  never_connected: "border-soc-line-strong bg-black/20 text-soc-faint",
+  never_connected: "border-soc-line-strong bg-soc-raised text-soc-faint",
 };
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -133,7 +135,7 @@ function ComponentCard({
   icon: typeof Server;
 }) {
   return (
-    <div className="rounded-xl border border-soc-line/80 bg-black/15 p-3.5">
+    <div className="rounded-xl border border-soc-line/80 bg-soc-raised p-3.5">
       <div className="flex items-start gap-3">
         <span
           className={`flex size-9 shrink-0 items-center justify-center rounded-lg border ${
@@ -197,7 +199,7 @@ function RecentAlerts({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+            <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Time (UTC)</th>
                 <th scope="col" className="px-4 py-3 font-medium">Rule</th>
@@ -255,7 +257,7 @@ function AgentTable({ agents }: { agents: WazuhAgent[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+        <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">Agent</th>
             <th scope="col" className="px-4 py-3 font-medium">Status</th>
@@ -278,7 +280,7 @@ function AgentTable({ agents }: { agents: WazuhAgent[] }) {
                 <span
                   className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${
                     agentStatusStyles[agent.status ?? ""] ??
-                    "border-soc-line-strong bg-black/20 text-soc-faint"
+                    "border-soc-line-strong bg-soc-raised text-soc-faint"
                   }`}
                 >
                   {agent.status ?? "unknown"}
@@ -301,8 +303,11 @@ function AgentTable({ agents }: { agents: WazuhAgent[] }) {
   );
 }
 
-async function WazuhDashboard() {
-  const health = await getWazuhHealth();
+async function WazuhDashboard({ canSync }: { canSync: boolean }) {
+  const [health, syncStatus] = await Promise.all([
+    getWazuhHealth(),
+    getWazuhSyncStatus(),
+  ]);
 
   if (!health) {
     return (
@@ -329,7 +334,7 @@ async function WazuhDashboard() {
     return (
       <section className="soc-panel p-6">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-black/20 text-soc-muted">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-soc-raised text-soc-muted">
             <CircleDashed className="size-4" aria-hidden="true" />
           </span>
           <div>
@@ -362,6 +367,7 @@ async function WazuhDashboard() {
   return (
     <>
       <StatusBanner health={health} />
+      <WazuhSyncPanel status={syncStatus} canSync={canSync} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
@@ -427,7 +433,7 @@ async function WazuhDashboard() {
               {(Object.keys(counts) as WazuhSeverity[]).map((severity) => (
                 <div
                   key={severity}
-                  className="rounded-lg border border-soc-line/80 bg-black/15 p-3"
+                  className="rounded-lg border border-soc-line/80 bg-soc-raised p-3"
                 >
                   <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                     {severity}
@@ -535,18 +541,19 @@ export default async function WazuhPage() {
         eyebrow="Operations"
         title="Wazuh monitoring"
         description="Manager and Indexer connectivity, agent inventory and recent alerts, read through FastAPI. Wazuh credentials never reach the browser."
-        badge="Phase 4 · read-only"
+        badge="Read-only"
         action={<WazuhSyncButton canSync={canSync} />}
       />
 
       <Suspense fallback={<WazuhSkeleton />}>
-        <WazuhDashboard />
+        <WazuhDashboard canSync={canSync} />
       </Suspense>
 
       <p className="mt-4 text-[11px] leading-5 text-soc-faint">
         Triggered synchronization inserts new normalized alerts into PostgreSQL. Existing
-        alerts and analyst triage state are never overwritten. Background sync is opt-in and
-        limited to a single API process.
+        alerts and analyst triage state are never overwritten. Background sync is opt-in
+        (WAZUH_SYNC_ENABLED at boot or Start above) and single-instance via a database
+        advisory lock; tunnel outages retry with bounded backoff.
       </p>
     </>
   );

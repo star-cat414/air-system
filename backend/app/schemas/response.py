@@ -35,9 +35,30 @@ class ResponseStatusRead(ResponseConfigRead):
     checked_at: datetime
 
 
+class ResponseVirusTotalRead(ORMModel):
+    reputation: str = "unknown"
+    malicious_count: int = 0
+    harmless_count: int = 0
+    suspicious_count: int = 0
+    threshold: int = 3
+    eligible_for_review: bool = False
+    manual_review: bool = True
+    source: str = "unknown"
+    error_class: str | None = None
+    checked_at: str | None = None
+
+
+class ResponseWhitelistRead(ORMModel):
+    matched: bool = False
+    value: str | None = None
+    reason: str | None = None
+    entry_id: str | None = None
+
+
 class ResponseActionRead(ORMModel):
     id: UUID
     incident_id: UUID | None = None
+    incident_number: str | None = None
     policy_id: UUID | None = None
     alert_id: UUID | None = None
     action_type: str
@@ -55,6 +76,13 @@ class ResponseActionRead(ORMModel):
     executed_at: datetime | None = None
     completed_at: datetime | None = None
     created_at: datetime
+    # Phase 16 enrichment (read-only, computed from alert/incident/details).
+    detection_source: str | None = None
+    rule_id: str | None = None
+    severity: str | None = None
+    virustotal: ResponseVirusTotalRead | None = None
+    whitelist: ResponseWhitelistRead | None = None
+    telegram_status: str | None = None
 
 
 class ResponseActionListResponse(ORMModel):

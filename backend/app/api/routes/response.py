@@ -22,7 +22,12 @@ from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClien
 from app.models.enums import ResponseMode
 from app.models.response_action import ResponseAction
 from app.models.user import User
-from app.schemas.firewall import FirewallBlockResult
+from app.schemas.firewall import (
+    FirewallBlockRequest,
+    FirewallBlockResult,
+    FirewallUnblockRequest,
+)
+from app.schemas.incident import TimelineResponse
 from app.schemas.response import (
     ExpiringBlockRead,
     ExpiringBlocksResponse,
@@ -32,7 +37,7 @@ from app.schemas.response import (
     ResponseConfigUpdate,
     ResponseStatusRead,
 )
-from app.services import firewall_service
+from app.services import firewall_service, whitelist_service
 from app.services.audit_service import safe_client_ip
 from app.services.policy_engine.evaluator import to_decision_read
 from app.services.response_engine import engine as response_engine
@@ -132,6 +137,78 @@ def get_response_action(
     _: User = Depends(require_permissions(Permission.FIREWALL_READ)),
 ) -> ResponseActionRead:
     return response_engine.get_action(session, action_id)
+
+
+@router.get(
+    "/actions/{action_id}/audit",
+    response_model=TimelineResponse,
+    summary="Get the audit timeline for a response action",
+)
+def get_response_action_audit(
+    action_id: uuid.UUID,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+    session: Session = Depends(get_db),
+    _: User = Depends(require_permissions(Permission.FIREWALL_READ)),
+) -> TimelineResponse:
+    return response_engine.get_action_audit(
+        session, action_id, page=page, page_size=page_size
+    )
+
+
+@router.post(
+    "/manual-block",
+    response_model=FirewallBlockResult,
+    summary="Manually block an IP (gated, dry-run aware, whitelist enforced)",
+)
+def manual_block(
+    payload: FirewallBlockRequest,
+    request: Request,
+    client: UbuntuFirewallClient = Depends(get_firewall_client),
+    settings: Settings = Depends(get_settings),
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.FIREWALL_EXECUTE)),
+) -> FirewallBlockResult:
+    if whitelist_service.match_ip(session, str(payload.ip)).matched:
+        raise BusinessRuleError("The address is whitelisted; manual block was refused.")
+    result = firewall_service.block_ip(
+        session,
+        client,  # type: ignore[arg-type]
+        actor=user,
+        ip=str(payload.ip),
+        reason=payload.reason,
+        incident_id=payload.incident_id,
+        client_ip=safe_client_ip(request),
+        settings=settings,
+    )
+    session.commit()
+    return result
+
+
+@router.post(
+    "/manual-unblock",
+    response_model=FirewallBlockResult,
+    summary="Manually unblock an IP (gated, dry-run aware)",
+)
+def manual_unblock(
+    payload: FirewallUnblockRequest,
+    request: Request,
+    client: UbuntuFirewallClient = Depends(get_firewall_client),
+    settings: Settings = Depends(get_settings),
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.FIREWALL_EXECUTE)),
+) -> FirewallBlockResult:
+    result = firewall_service.unblock_ip(
+        session,
+        client,  # type: ignore[arg-type]
+        actor=user,
+        ip=str(payload.ip),
+        reason=payload.reason,
+        client_ip=safe_client_ip(request),
+        settings=settings,
+    )
+    session.commit()
+    return result
 
 
 @router.post(

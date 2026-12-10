@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { getApiBaseUrl } from "@/lib/api";
 import { requirePermission } from "@/lib/auth";
+import { listStoredAlerts } from "@/services/alerts";
 import { getFirewallHealth } from "@/services/firewall";
 import { getSystemHealth } from "@/services/system";
 import { getWazuhHealth } from "@/services/wazuh";
@@ -24,10 +25,10 @@ export const metadata: Metadata = {
 type ServiceState = "online" | "offline" | "warning" | "unknown";
 
 const STATE_STYLES: Record<ServiceState, string> = {
-  online: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-  offline: "border-red-400/30 bg-red-500/10 text-red-300",
-  warning: "border-amber-400/30 bg-amber-400/10 text-amber-300",
-  unknown: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+  online: "border-emerald-400/30 bg-emerald-500/10 text-emerald-600",
+  offline: "border-red-400/30 bg-red-500/10 text-red-600",
+  warning: "border-amber-400/30 bg-amber-400/10 text-amber-600",
+  unknown: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
 function StatePill({ state }: { state: ServiceState }) {
@@ -73,10 +74,24 @@ interface ServiceRow {
 }
 
 async function SystemHealthDashboard() {
-  const [system, wazuh, firewall] = await Promise.all([
+  const [system, wazuh, firewall, suricataLatest, nginxLatest] = await Promise.all([
     getSystemHealth(),
     getWazuhHealth(),
     getFirewallHealth(),
+    listStoredAlerts({
+      source_type: "suricata",
+      page: 1,
+      page_size: 1,
+      sort_by: "alert_timestamp",
+      sort_order: "desc",
+    }),
+    listStoredAlerts({
+      source_type: "nginx",
+      page: 1,
+      page_size: 1,
+      sort_by: "alert_timestamp",
+      sort_order: "desc",
+    }),
   ]);
 
   const databaseComponent = system?.components.database;
@@ -149,14 +164,20 @@ async function SystemHealthDashboard() {
     },
     {
       name: "Suricata IDS",
-      detail: "No direct probe endpoint — telemetry arrives via Wazuh Indexer alerts",
-      state: "unknown",
+      detail: suricataLatest?.items[0]
+        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(suricataLatest.items[0].alert_timestamp)} UTC (no direct probe endpoint)`
+        : "No stored Suricata telemetry yet — Not Connected (no direct probe endpoint)",
+      state: suricataLatest?.items[0] ? "online" : "unknown",
+      checkedAt: suricataLatest?.items[0]?.alert_timestamp,
       icon: ShieldCheck,
     },
     {
       name: "Nginx",
-      detail: "No direct probe endpoint — web alerts arrive via Wazuh decoders",
-      state: "unknown",
+      detail: nginxLatest?.items[0]
+        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(nginxLatest.items[0].alert_timestamp)} UTC (no direct probe endpoint)`
+        : "No stored Nginx telemetry yet — Not Connected (no direct probe endpoint)",
+      state: nginxLatest?.items[0] ? "online" : "unknown",
+      checkedAt: nginxLatest?.items[0]?.alert_timestamp,
       icon: Network,
     },
     {
@@ -215,7 +236,7 @@ async function SystemHealthDashboard() {
               return (
                 <li
                   key={service.name}
-                  className="flex items-center gap-3 rounded-xl border border-soc-line/80 bg-black/15 p-3.5"
+                  className="flex items-center gap-3 rounded-xl border border-soc-line/80 bg-soc-raised p-3.5"
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-soc-line bg-soc-panel text-soc-faint">
                     <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
@@ -242,7 +263,7 @@ async function SystemHealthDashboard() {
             </h3>
             <dl className="mt-4 space-y-2.5">
               {ubuntuMetrics.map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5">
+                <div key={label} className="flex items-center justify-between gap-3 rounded-lg border border-soc-line/80 bg-soc-raised px-3 py-2.5">
                   <dt className="text-xs text-soc-muted">{label}</dt>
                   <dd className="text-right font-mono text-[10px] text-soc-text">{value}</dd>
                 </div>
@@ -260,14 +281,14 @@ async function SystemHealthDashboard() {
               Control-plane endpoints
             </h3>
             <dl className="mt-4 space-y-3">
-              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+              <div className="rounded-lg border border-soc-line/80 bg-soc-raised p-3">
                 <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">Health</dt>
                 <dd className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-soc-text">
                   <span className="rounded border border-soc-green/20 bg-soc-green/10 px-1.5 py-0.5 text-[9px] text-soc-green">GET</span>
                   /api/system/health
                 </dd>
               </div>
-              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+              <div className="rounded-lg border border-soc-line/80 bg-soc-raised p-3">
                 <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">Swagger UI</dt>
                 <dd className="mt-1.5 flex items-center justify-between gap-3">
                   <span className="font-mono text-[11px] text-soc-text">/docs</span>
@@ -276,7 +297,7 @@ async function SystemHealthDashboard() {
                   </a>
                 </dd>
               </div>
-              <div className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+              <div className="rounded-lg border border-soc-line/80 bg-soc-raised p-3">
                 <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">API base</dt>
                 <dd className="mt-1.5 truncate font-mono text-[11px] text-soc-muted">{getApiBaseUrl()}/api</dd>
               </div>

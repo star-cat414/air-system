@@ -6,7 +6,6 @@ import {
   Clock,
   Flame,
   ShieldAlert,
-  Zap,
 } from "lucide-react";
 
 import {
@@ -26,6 +25,7 @@ import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
 import { ErrorState, TableSkeleton } from "@/components/state-panels";
 import { listStoredAlerts } from "@/services/alerts";
+import { isoHoursAgo } from "@/lib/time-range";
 import { getDashboardOverview } from "@/services/dashboard";
 import { listIncidents } from "@/services/incidents";
 import type { DashboardOverview } from "@/types";
@@ -37,9 +37,10 @@ export const metadata: Metadata = {
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const RANGES = [
+  { hours: 0.25, label: "Last 15 minutes" },
+  { hours: 1, label: "Last 1 hour" },
   { hours: 24, label: "Last 24 hours" },
   { hours: 168, label: "Last 7 days" },
-  { hours: 720, label: "Last 30 days" },
 ] as const;
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -73,10 +74,18 @@ function trendFor(overview: DashboardOverview) {
 }
 
 async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
-  const [overview, recentAlerts, recentIncidents] = await Promise.all([
+  const rangeStart = isoHoursAgo(rangeHours);
+  const [overview, recentAlerts, recentIncidents, rangeAlerts] = await Promise.all([
     getDashboardOverview(rangeHours),
     listStoredAlerts({ page: 1, page_size: 6, sort_by: "alert_timestamp", sort_order: "desc" }),
     listIncidents({ page: 1, page_size: 6, sort_by: "created_at", sort_order: "desc" }),
+    listStoredAlerts({
+      start_time: rangeStart,
+      page: 1,
+      page_size: 100,
+      sort_by: "alert_timestamp",
+      sort_order: "desc",
+    }),
   ]);
 
   if (!overview) {
@@ -94,6 +103,24 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
     medium: overview.severity_counts.medium ?? 0,
     low: overview.severity_counts.low ?? 0,
   };
+
+  const categoryCount = (label: string) =>
+    overview.categories.find((entry) => entry.category === label)?.count ?? 0;
+  const networkThreats = categoryCount("Suricata");
+  const webAttacks = categoryCount("Nginx / Web") + categoryCount("Web Attacks");
+  const networkVsWeb = [
+    { category: "Suricata (network)", count: networkThreats },
+    { category: "Nginx / web", count: webAttacks },
+  ].filter((entry) => entry.count > 0);
+
+  const ipCounts = new Map<string, number>();
+  for (const item of rangeAlerts?.items ?? []) {
+    if (item.source_ip) ipCounts.set(item.source_ip, (ipCounts.get(item.source_ip) ?? 0) + 1);
+  }
+  const topAttackerIps = [...ipCounts.entries()]
+    .map(([category, count]) => ({ category, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8);
 
   return (
     <>
@@ -117,9 +144,9 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total security alerts"
+          label="Total security events"
           value={String(overview.alerts_total)}
           note={`In selected range · ${overview.alerts_previous_total} in previous period`}
           icon={BellRing}
@@ -129,16 +156,37 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
         <StatCard
           label="Critical alerts"
           value={String(severityCounts.critical)}
-          note={`High ${severityCounts.high} · Medium ${severityCounts.medium} · Low ${severityCounts.low}`}
+          note="Highest severity — immediate review"
           icon={ShieldAlert}
           gradient="from-red-500 to-orange-400"
         />
         <StatCard
-          label="Active incidents"
-          value={String(overview.incidents_active)}
-          note={`${overview.incidents_total} incidents total`}
+          label="High severity alerts"
+          value={String(severityCounts.high)}
+          note="Requires analyst investigation"
+          icon={ShieldAlert}
+          gradient="from-orange-500 to-amber-400"
+        />
+        <StatCard
+          label="Medium severity alerts"
+          value={String(severityCounts.medium)}
+          note={`${severityCounts.low} low-severity events in range`}
+          icon={BellRing}
+          gradient="from-amber-500 to-yellow-400"
+        />
+        <StatCard
+          label="Active network threats"
+          value={String(networkThreats)}
+          note="Suricata-classified alerts in range"
           icon={ShieldAlert}
           gradient="from-cyan-500 to-blue-500"
+        />
+        <StatCard
+          label="Web attack attempts"
+          value={String(webAttacks)}
+          note="Nginx / web-classified alerts in range"
+          icon={ShieldAlert}
+          gradient="from-violet-500 to-fuchsia-400"
         />
         <StatCard
           label="Blocked IP addresses"
@@ -148,25 +196,24 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
           gradient="from-orange-500 to-amber-400"
         />
         <StatCard
-          label="Automated responses"
-          value={String(overview.responses_succeeded)}
-          note={`Failed ${overview.responses_failed} · Simulated ${overview.responses_simulated}`}
-          icon={Zap}
-          gradient="from-violet-500 to-fuchsia-400"
-        />
-        <StatCard
-          label="Pending approvals"
-          value={String(overview.pending_approvals)}
-          note="Decisions awaiting an authorized reviewer"
+          label="Active incidents"
+          value={String(overview.incidents_active)}
+          note={`${overview.incidents_total} incidents total · ${overview.pending_approvals} pending approvals`}
           icon={Clock}
-          gradient="from-amber-500 to-yellow-400"
+          gradient="from-blue-500 to-cyan-400"
         />
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)]">
         <ChartCard
           title="Security alerts over time"
-          subtitle={`${rangeHours <= 48 ? "Hourly" : "Daily"} buckets · stacked by severity`}
+          subtitle={`${
+            rangeHours <= 1
+              ? "15-minute"
+              : rangeHours <= 48
+                ? "Hourly"
+                : "Daily"
+          } buckets · stacked by severity`}
         >
           <AlertsTrendChart data={overview.timeseries} />
         </ChartCard>
@@ -175,9 +222,12 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
         </ChartCard>
       </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <ChartCard title="Attack categories" subtitle="Classified from stored alert fields">
-          <CategoryBarChart data={overview.categories} />
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <ChartCard title="Top attacking IP addresses" subtitle="Source IPs in the latest 100 alerts of the selected range">
+          <CategoryBarChart data={topAttackerIps} />
+        </ChartCard>
+        <ChartCard title="Network vs web attacks" subtitle="Suricata-classified vs Nginx/web-classified alerts in range">
+          <CategoryBarChart data={networkVsWeb} />
         </ChartCard>
         <ChartCard title="Incident status" subtitle={`${overview.incidents_total} incidents total`}>
           <IncidentStatusDonut counts={overview.incident_status_counts} />
@@ -287,8 +337,8 @@ export default async function OverviewPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const rawRange = typeof params.range === "string" ? Number.parseInt(params.range, 10) : 24;
-  const rangeHours = [24, 168, 720].includes(rawRange) ? rawRange : 24;
+  const rawRange = typeof params.range === "string" ? Number.parseFloat(params.range) : 24;
+  const rangeHours = [0.25, 1, 24, 168].includes(rawRange) ? rawRange : 24;
 
   return (
     <>
@@ -296,7 +346,7 @@ export default async function OverviewPage({
         eyebrow="Operations"
         title="Security operations overview"
         description="Live posture from PostgreSQL through FastAPI: alerts, incidents, firewall blocks and automated responses."
-        badge="Phase 10 · SOC dashboard"
+        badge="SOC dashboard"
         action={
           <Link
             href="/system-health"

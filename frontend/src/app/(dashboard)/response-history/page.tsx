@@ -103,19 +103,21 @@ async function HistoryDashboard({ params }: { params: SearchParams }) {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+            <table className="w-full min-w-[1400px] text-left text-sm">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Response ID</th>
                   <th scope="col" className="px-4 py-3 font-medium">Incident</th>
                   <th scope="col" className="px-4 py-3 font-medium">Source IP</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Detection / rule / severity</th>
                   <th scope="col" className="px-4 py-3 font-medium">Action</th>
                   <th scope="col" className="px-4 py-3 font-medium">Decision</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Reputation / whitelist</th>
                   <th scope="col" className="px-4 py-3 font-medium">Result</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Initiated by</th>
                   <th scope="col" className="px-4 py-3 font-medium">Approved by</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Executed</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Expires</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Telegram</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Executed / expiry</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-soc-line/70">
@@ -124,12 +126,20 @@ async function HistoryDashboard({ params }: { params: SearchParams }) {
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-accent">{action.id.slice(0, 8)}…</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs">
                       {action.incident_id ? (
-                        <Link href={`/incidents/${action.incident_id}`} className="text-soc-accent hover:text-soc-text">View</Link>
+                        <Link href={`/incidents/${action.incident_id}`} className="text-soc-accent hover:text-soc-text">
+                          {action.incident_number ?? action.incident_id.slice(0, 8)}
+                        </Link>
                       ) : (
                         <span className="text-soc-faint">—</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{action.target_ip ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-[10px] text-soc-muted">{action.rule_id ?? "—"}</p>
+                      <p className="mt-0.5 font-mono text-[9px] uppercase text-soc-faint">
+                        {[action.detection_source, action.severity].filter(Boolean).join(" · ") || "—"}
+                      </p>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">
                       {action.action_type}
                       <span className="block text-soc-faint">{action.execution_mode}</span>
@@ -140,11 +150,41 @@ async function HistoryDashboard({ params }: { params: SearchParams }) {
                         <span className="mt-1 block font-mono text-[9px] uppercase text-soc-faint">{action.decision_type}</span>
                       ) : null}
                     </td>
+                    <td className="px-4 py-3">
+                      {action.whitelist?.matched ? (
+                        <span className="font-mono text-[9px] uppercase text-soc-amber">Whitelisted</span>
+                      ) : action.virustotal ? (
+                        <>
+                          <span className={`font-mono text-[10px] uppercase ${action.virustotal.reputation === "malicious" ? "text-soc-red" : action.virustotal.reputation === "low_risk" ? "text-soc-green" : "text-soc-amber"}`}>
+                            {action.virustotal.reputation}
+                          </span>
+                          <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
+                            VT {action.virustotal.malicious_count}/{action.virustotal.threshold}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-soc-faint">—</span>
+                      )}
+                    </td>
                     <td className="max-w-xs px-4 py-3 text-xs text-soc-muted">{action.error_message ?? action.result ?? action.reason ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{action.requested_by?.slice(0, 8) ?? "system"}…</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{action.approved_by_id?.slice(0, 8) ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.executed_at)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.expires_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
+                      {action.approved_by_id?.slice(0, 8) ?? "—"}
+                      {action.approved_at ? (
+                        <span className="mt-0.5 block text-soc-faint">{formatTimestamp(action.approved_at)}</span>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[9px] uppercase text-soc-faint">{action.telegram_status ?? "disabled"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
+                      {formatTimestamp(action.executed_at)}
+                      {action.expires_at ? (
+                        <span className="mt-0.5 block text-soc-amber">exp {formatTimestamp(action.expires_at)}</span>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <Link href={`/response-history/${action.id}`} className="text-[11px] font-medium text-soc-accent hover:text-soc-text">
+                        View →
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -184,7 +224,7 @@ export default async function ResponseHistoryPage({
         eyebrow="Operations"
         title="Response history"
         description="Every policy decision and firewall execution, simulated or real, with its approver and result."
-        badge="Phase 9 · Audit trail"
+        badge="Audit trail"
       />
       <Suspense fallback={<TableSkeleton rows={8} />}>
         <HistoryDashboard params={params} />

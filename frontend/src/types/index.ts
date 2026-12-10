@@ -620,9 +620,30 @@ export interface ResponseStatus extends ResponseConfig {
   checked_at: string;
 }
 
+export interface ResponseVirusTotal {
+  reputation: string;
+  malicious_count: number;
+  harmless_count: number;
+  suspicious_count: number;
+  threshold: number;
+  eligible_for_review: boolean;
+  manual_review: boolean;
+  source: string;
+  error_class: string | null;
+  checked_at: string | null;
+}
+
+export interface ResponseWhitelist {
+  matched: boolean;
+  value: string | null;
+  reason: string | null;
+  entry_id: string | null;
+}
+
 export interface ResponseActionRecord {
   id: string;
   incident_id: string | null;
+  incident_number: string | null;
   policy_id: string | null;
   alert_id: string | null;
   action_type: string;
@@ -640,6 +661,12 @@ export interface ResponseActionRecord {
   executed_at: string | null;
   completed_at: string | null;
   created_at: string;
+  detection_source: string | null;
+  rule_id: string | null;
+  severity: string | null;
+  virustotal: ResponseVirusTotal | null;
+  whitelist: ResponseWhitelist | null;
+  telegram_status: string | null;
 }
 
 export interface ResponseActionListResponse {
@@ -648,6 +675,23 @@ export interface ResponseActionListResponse {
   page: number;
   page_size: number;
   pages: number;
+}
+
+export interface WhitelistEntry {
+  id: string;
+  value: string;
+  kind: string;
+  reason: string;
+  is_active: boolean;
+  expires_at: string | null;
+  created_by_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhitelistListResponse {
+  items: WhitelistEntry[];
+  total: number;
 }
 
 export interface FirewallBlockResult {
@@ -716,6 +760,40 @@ export interface ReportHistoryListResponse {
   pages: number;
 }
 
+export interface WazuhSyncStatus {
+  scheduler_enabled_by_config: boolean;
+  scheduler_runtime_enabled: boolean;
+  scheduler_running: boolean;
+  scheduler_leader: boolean;
+  interval_seconds: number;
+  lookback_minutes: number;
+  max_alerts_per_sync: number;
+  retry_base_seconds: number;
+  retry_max_seconds: number;
+  tunnel: {
+    checked_at: string;
+    manager_configured: boolean;
+    manager_port_open: boolean | null;
+    indexer_configured: boolean;
+    indexer_port_open: boolean | null;
+  };
+  last_run_started_at: string | null;
+  last_run_finished_at: string | null;
+  last_success_at: string | null;
+  last_error_category: string | null;
+  last_error_at: string | null;
+  consecutive_failures: number;
+  next_run_at: string | null;
+  last_fetched: number | null;
+  last_created: number | null;
+  last_duplicates: number | null;
+  ingestion_running: boolean;
+  ingestion_status: string | null;
+  ingestion_last_successful_sync_at: string | null;
+  ingestion_completed_at: string | null;
+  ingestion_error_summary: string | null;
+}
+
 export interface NotificationItem {
   id: string;
   recipient_id: string;
@@ -751,5 +829,18 @@ export interface NotificationPreferences {
   email_enabled: boolean;
   email_globally_configured: boolean;
   email_globally_enabled: boolean;
+}
+
+export interface TelegramStatus {
+  enabled: boolean;
+  configured: boolean;
+  last_status: string | null;
+  last_error_class: string | null;
+  last_attempted_at: string | null;
+}
+
+export interface TelegramTestResult {
+  sent: boolean;
+  status: string;
 }
 

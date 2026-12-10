@@ -23,17 +23,23 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.integrations.ubuntu_firewall.exceptions import FirewallError
 from app.integrations.ubuntu_firewall.firewall_client import UbuntuFirewallClient
+from app.models.alert import Alert
+from app.models.audit_log import AuditLog
 from app.models.blocked_ip import BlockedIP
 from app.models.enums import ResponseMode
+from app.models.incident import Incident
 from app.models.policy import Policy
 from app.models.response_action import ResponseAction
 from app.models.user import User
+from app.schemas.incident import TimelineEvent, TimelineResponse
 from app.schemas.response import (
     ExpiringBlockRead,
     ResponseActionListResponse,
     ResponseActionRead,
     ResponseConfigRead,
     ResponseStatusRead,
+    ResponseVirusTotalRead,
+    ResponseWhitelistRead,
 )
 from app.core.permissions import Permission
 from app.services import firewall_service, notification_service
@@ -53,6 +59,7 @@ __all__ = [
     "config_to_read",
     "expire_blocks",
     "get_action",
+    "get_action_audit",
     "get_config",
     "get_status",
     "list_actions",
@@ -475,10 +482,29 @@ def list_expiring_blocks(
     )
 
 
-def to_action_read(row: ResponseAction) -> ResponseActionRead:
+def to_action_read(session: Session, row: ResponseAction) -> ResponseActionRead:
+    details = _details(row)
+    alert = session.get(Alert, row.alert_id) if row.alert_id is not None else None
+    incident = (
+        session.get(Incident, row.incident_id) if row.incident_id is not None else None
+    )
+    raw_vt = details.get("virustotal")
+    virustotal = (
+        ResponseVirusTotalRead(**raw_vt) if isinstance(raw_vt, dict) else None
+    )
+    raw_wl = details.get("whitelist")
+    whitelist = (
+        ResponseWhitelistRead(**raw_wl) if isinstance(raw_wl, dict) else None
+    )
+    severity: str | None = None
+    if alert is not None:
+        severity = notification_service.severity_for_alert_level(int(alert.rule_level))
+    elif incident is not None:
+        severity = incident.severity
     return ResponseActionRead(
         id=row.id,
         incident_id=row.incident_id,
+        incident_number=incident.incident_number if incident is not None else None,
         policy_id=row.policy_id,
         alert_id=row.alert_id,
         action_type=row.action_type,
@@ -496,6 +522,18 @@ def to_action_read(row: ResponseAction) -> ResponseActionRead:
         executed_at=row.executed_at,
         completed_at=row.completed_at,
         created_at=row.created_at,
+        detection_source=(
+            alert.source_type
+            if alert is not None and alert.source_type
+            else (incident.detection_source if incident is not None else None)
+        ),
+        rule_id=alert.rule_id if alert is not None else None,
+        severity=severity,
+        virustotal=virustotal,
+        whitelist=whitelist,
+        telegram_status=notification_service.telegram_status_for_response(
+            session, row.id
+        ),
     )
 
 
@@ -524,7 +562,7 @@ def list_actions(
         .limit(page_size)
     ).all()
     return ResponseActionListResponse(
-        items=[to_action_read(row) for row in rows],
+        items=[to_action_read(session, row) for row in rows],
         total=int(total),
         page=page,
         page_size=page_size,
@@ -536,7 +574,56 @@ def get_action(session: Session, action_id: uuid.UUID) -> ResponseActionRead:
     row = session.get(ResponseAction, action_id)
     if row is None:
         raise NotFoundError("Response action not found.")
-    return to_action_read(row)
+    return to_action_read(session, row)
+
+
+def get_action_audit(
+    session: Session,
+    action_id: uuid.UUID,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+) -> TimelineResponse:
+    """Return the audit timeline for a response action (and its evaluation)."""
+
+    row = session.get(ResponseAction, action_id)
+    if row is None:
+        raise NotFoundError("Response action not found.")
+    conditions = [AuditLog.resource_id == str(action_id)]
+    total = (
+        session.scalar(select(func.count()).select_from(AuditLog).where(*conditions)) or 0
+    )
+    rows = session.scalars(
+        select(AuditLog)
+        .where(*conditions)
+        .order_by(AuditLog.created_at.asc(), AuditLog.id.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    user_ids = {entry.user_id for entry in rows if entry.user_id is not None}
+    usernames: dict[uuid.UUID, str] = {}
+    if user_ids:
+        usernames = {
+            user.id: user.username
+            for user in session.scalars(select(User).where(User.id.in_(user_ids))).all()
+        }
+    return TimelineResponse(
+        items=[
+            TimelineEvent(
+                id=entry.id,
+                action=entry.action,
+                actor_user_id=entry.user_id,
+                actor_username=usernames.get(entry.user_id) if entry.user_id else None,
+                details=entry.details if isinstance(entry.details, dict) else None,
+                created_at=entry.created_at,
+            )
+            for entry in rows
+        ],
+        total=int(total),
+        page=page,
+        page_size=page_size,
+        pages=math.ceil(int(total) / page_size) if total else 0,
+    )
 
 
 def get_status(

@@ -23,6 +23,8 @@ from app.schemas.notifications import (
     NotificationPreferencesUpdate,
     NotificationRead,
     ReadAllRead,
+    TelegramStatusRead,
+    TelegramTestRead,
     TestEmailRead,
     UnreadCountRead,
 )
@@ -133,6 +135,35 @@ def send_test_email(
     user: User = Depends(require_permissions(Permission.SYSTEM_SETTINGS_MANAGE)),
 ) -> TestEmailRead:
     result = notification_service.send_test_email(
+        session, actor=user, ip_address=safe_client_ip(request)
+    )
+    session.commit()
+    return result
+
+
+@router.get(
+    "/notifications/telegram/status",
+    response_model=TelegramStatusRead,
+    summary="Get Telegram channel status (no secrets)",
+)
+def get_telegram_status(
+    session: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> TelegramStatusRead:
+    return notification_service.telegram_status(session)
+
+
+@router.post(
+    "/notifications/telegram/test",
+    response_model=TelegramTestRead,
+    summary="Send a Telegram test message (admin)",
+)
+def send_test_telegram(
+    request: Request,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.SYSTEM_SETTINGS_MANAGE)),
+) -> TelegramTestRead:
+    result = notification_service.send_test_telegram(
         session, actor=user, ip_address=safe_client_ip(request)
     )
     session.commit()

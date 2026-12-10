@@ -8,7 +8,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
       className="group flex items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-soc-accent"
       aria-label="AIR/SOC overview"
     >
-      <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-soc-accent/35 bg-soc-accent/10 text-soc-accent shadow-[0_0_28px_-12px_rgba(34,211,238,0.8)]">
+      <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-soc-accent/35 bg-soc-accent/10 text-soc-accent shadow-[0_6px_16px_-8px_rgba(37,99,235,0.45)]">
         <ShieldCheck className="size-5" strokeWidth={1.8} aria-hidden="true" />
         <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full border border-soc-bg bg-soc-green" />
       </span>

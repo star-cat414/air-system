@@ -53,7 +53,7 @@ export async function BackendHealthPanel() {
           </span>
         </div>
 
-        <div className="mt-5 rounded-xl border border-dashed border-soc-line-strong bg-black/15 p-4">
+        <div className="mt-5 rounded-xl border border-dashed border-soc-line-strong bg-soc-raised p-4">
           <p className="text-sm font-medium text-soc-text">
             FastAPI is not responding
           </p>
@@ -107,7 +107,7 @@ export async function BackendHealthPanel() {
       </div>
 
       <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-        <div className="rounded-xl border border-soc-line bg-black/15 p-3.5">
+        <div className="rounded-xl border border-soc-line bg-soc-raised p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-soc-muted">FastAPI</span>
             <span className="inline-flex items-center gap-1.5 text-[11px] text-soc-green">
@@ -120,7 +120,7 @@ export async function BackendHealthPanel() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-soc-line bg-black/15 p-3.5">
+        <div className="rounded-xl border border-soc-line bg-soc-raised p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-soc-muted">PostgreSQL</span>
             <span

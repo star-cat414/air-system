@@ -85,7 +85,7 @@ export default async function UsersPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Account</th>
                   <th scope="col" className="px-4 py-3 font-medium">Roles</th>

@@ -27,6 +27,12 @@ function resolveTarget(method: string, segments: string[]): string | null {
   if (method === "POST" && segments.length === 1 && segments[0] === "disable-auto-block") {
     return "/api/response/disable-auto-block";
   }
+  if (method === "POST" && segments.length === 1 && segments[0] === "manual-block") {
+    return "/api/response/manual-block";
+  }
+  if (method === "POST" && segments.length === 1 && segments[0] === "manual-unblock") {
+    return "/api/response/manual-unblock";
+  }
   if (method === "PATCH" && segments.length === 1 && segments[0] === "config") {
     return "/api/response/config";
   }
@@ -41,6 +47,17 @@ function resolveTarget(method: string, segments: string[]): string | null {
     return `/api/response/actions/${segments[1]}/${segments[2]}`;
   }
   return null;
+}
+
+function routeAcceptsBody(method: string, segments: string[]): boolean {
+  if (method === "PATCH") {
+    return true;
+  }
+  return (
+    method === "POST" &&
+    segments.length === 1 &&
+    ["manual-block", "manual-unblock"].includes(segments[0] ?? "")
+  );
 }
 
 /**
@@ -71,7 +88,7 @@ export async function proxyResponseMutation(
     return errorResponse("Not found.", 404);
   }
 
-  const hasBody = request.method === "PATCH";
+  const hasBody = routeAcceptsBody(request.method, segments);
   const body = hasBody
     ? JSON.stringify(await request.json().catch(() => ({})))
     : undefined;

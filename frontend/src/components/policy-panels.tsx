@@ -7,7 +7,7 @@ import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
 import type { PolicyDecision, PolicySummary } from "@/types";
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 const submitClass =
@@ -456,7 +456,7 @@ export function EvaluateAlertForm() {
       </form>
       <FormMessage message={message} tone={tone} />
       {decision ? (
-        <div className="rounded-lg border border-soc-line bg-black/20 p-3">
+        <div className="rounded-lg border border-soc-line bg-soc-raised p-3">
           <p className="text-xs text-soc-text">
             <span className="font-mono uppercase tracking-[0.08em] text-soc-accent">{decision.decision_type}</span>
             {" · "}
@@ -488,7 +488,7 @@ export function DecisionActions({ decisionId }: { decisionId: string }) {
   const [pending, setPending] = useState(false);
 
   async function act(verb: "approve" | "reject") {
-    if (!window.confirm(`Confirm ${verb} for this policy decision? Approval never executes the action in Phase 7.`)) {
+    if (!window.confirm(`Confirm ${verb} for this policy decision? Approval records the decision only and never executes the action directly.`)) {
       return;
     }
     setPending(true);

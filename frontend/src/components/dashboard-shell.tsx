@@ -67,7 +67,7 @@ export function DashboardShell({ user, notifications, children }: DashboardShell
         <footer className="border-t border-soc-line/60 px-4 py-5 sm:px-6 lg:px-8">
           <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-2 font-mono text-[10px] uppercase tracking-[0.13em] text-soc-faint sm:flex-row sm:items-center sm:justify-between">
             <span>AIR/SOC · Automated Incident Response System</span>
-            <span>Authenticated control plane · Phase 10</span>
+            <span>Authenticated control plane</span>
           </div>
         </footer>
       </div>

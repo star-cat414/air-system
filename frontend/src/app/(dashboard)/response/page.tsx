@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/badges";
 import { PageHeader } from "@/components/page-header";
 import {
   AutoBlockWarning,
+  ManualResponseControls,
   ResponseDecisionButtons,
   ResponseModeControls,
 } from "@/components/response-panels";
@@ -76,15 +77,16 @@ function ActionRows({
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[920px] text-left text-sm">
-        <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+      <table className="w-full min-w-[1180px] text-left text-sm">
+        <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">Decision / Action</th>
+            <th scope="col" className="px-4 py-3 font-medium">Incident / context</th>
             <th scope="col" className="px-4 py-3 font-medium">Target IP</th>
             <th scope="col" className="px-4 py-3 font-medium">Status</th>
-            <th scope="col" className="px-4 py-3 font-medium">Mode</th>
+            <th scope="col" className="px-4 py-3 font-medium">Reputation</th>
             <th scope="col" className="px-4 py-3 font-medium">Reason / result</th>
-            <th scope="col" className="px-4 py-3 font-medium">Created</th>
+            <th scope="col" className="px-4 py-3 font-medium">Created / expiry</th>
             {showActions ? <th scope="col" className="px-4 py-3 font-medium">Review</th> : null}
           </tr>
         </thead>
@@ -96,12 +98,44 @@ function ActionRows({
                   {action.decision_type ?? action.action_type}
                 </p>
                 <p className="mt-0.5 font-mono text-[9px] text-soc-faint">{action.id.slice(0, 8)}…</p>
+                <p className="mt-0.5 font-mono text-[9px] uppercase text-soc-faint">{action.execution_mode}</p>
+              </td>
+              <td className="px-4 py-3">
+                <p className="font-mono text-[10px] text-soc-text">
+                  {action.incident_number ?? (action.incident_id ? action.incident_id.slice(0, 8) : "—")}
+                </p>
+                <p className="mt-0.5 font-mono text-[9px] text-soc-faint">
+                  {[action.detection_source, action.rule_id, action.severity].filter(Boolean).join(" · ") || "No alert context"}
+                </p>
+                <p className="mt-0.5 font-mono text-[9px] uppercase text-soc-faint">
+                  Telegram: {action.telegram_status ?? "disabled"}
+                </p>
               </td>
               <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{action.target_ip ?? "—"}</td>
               <td className="px-4 py-3"><StatusBadge status={action.execution_status} /></td>
-              <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">{action.execution_mode}</td>
+              <td className="px-4 py-3">
+                {action.whitelist?.matched ? (
+                  <span className="block font-mono text-[9px] uppercase text-soc-amber">Whitelisted</span>
+                ) : action.virustotal ? (
+                  <>
+                    <span className={`font-mono text-[10px] uppercase ${action.virustotal.reputation === "malicious" ? "text-soc-red" : action.virustotal.reputation === "low_risk" ? "text-soc-green" : "text-soc-amber"}`}>
+                      {action.virustotal.reputation}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
+                      VT {action.virustotal.malicious_count}/{action.virustotal.threshold} malicious
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-soc-faint">—</span>
+                )}
+              </td>
               <td className="max-w-xs px-4 py-3 text-xs text-soc-muted">{action.error_message ?? action.result ?? action.reason ?? "—"}</td>
-              <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.created_at)}</td>
+              <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
+                {formatTimestamp(action.created_at)}
+                {action.expires_at ? (
+                  <span className="mt-0.5 block text-soc-amber">exp {formatTimestamp(action.expires_at)}</span>
+                ) : null}
+              </td>
               {showActions ? (
                 <td className="whitespace-nowrap px-4 py-3">
                   {canExecute && action.execution_status === "pending_approval" ? (
@@ -160,10 +194,10 @@ async function ResponseDashboard({ user }: { user: CurrentUser }) {
             </h3>
           </div>
           <span className="ml-auto flex gap-2">
-            <span className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${status.dry_run ? "border-amber-400/30 bg-amber-400/10 text-amber-300" : "border-red-400/30 bg-red-500/10 text-red-300"}`}>
+            <span className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${status.dry_run ? "border-amber-400/30 bg-amber-400/10 text-amber-600" : "border-red-400/30 bg-red-500/10 text-red-600"}`}>
               Backend dry-run: {status.dry_run ? "ON" : "OFF"}
             </span>
-            <span className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${status.helper_dry_run ? "border-amber-400/30 bg-amber-400/10 text-amber-300" : "border-soc-line-strong bg-black/20 text-soc-muted"}`}>
+            <span className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${status.helper_dry_run ? "border-amber-400/30 bg-amber-400/10 text-amber-600" : "border-soc-line-strong bg-soc-raised text-soc-muted"}`}>
               Helper dry-run: {status.helper_dry_run === null ? "unknown" : status.helper_dry_run ? "ON" : "OFF"}
             </span>
           </span>
@@ -198,6 +232,17 @@ async function ResponseDashboard({ user }: { user: CurrentUser }) {
         </p>
         <div className="mt-4">
           <ResponseModeControls currentMode={status.mode} canManage={canManage} />
+        </div>
+      </section>
+
+      <section className="soc-panel mt-5 p-4" aria-labelledby="manual-response-title">
+        <h3 id="manual-response-title" className="text-sm font-semibold text-soc-text">Manual block / unblock</h3>
+        <p className="mt-1 text-[11px] leading-5 text-soc-faint">
+          Operator/administrator action. Every request is audited; whitelist, protected-IP,
+          duplicate, dry-run and helper gates are enforced by FastAPI.
+        </p>
+        <div className="mt-4">
+          <ManualResponseControls canExecute={canExecute} />
         </div>
       </section>
 
@@ -263,7 +308,7 @@ export default async function ResponseCenterPage() {
         eyebrow="Operations"
         title="Automated Response Center"
         description="Response modes, pending approvals and execution history. FastAPI decides; the restricted Ubuntu helper executes only when every gate allows."
-        badge="Phase 9 · Response engine"
+        badge="Response engine"
       />
       <Suspense fallback={<TableSkeleton rows={6} />}>
         <ResponseDashboard user={user} />

@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 const submitClass =
@@ -241,7 +241,7 @@ export function ThreatRowActions({
           value={confidence}
           disabled={pending}
           onChange={(event) => void changeConfidence(event.target.value)}
-          className="rounded-md border border-soc-line bg-black/20 px-1.5 py-1 text-[10px] text-soc-text disabled:opacity-60"
+          className="rounded-md border border-soc-line bg-soc-raised px-1.5 py-1 text-[10px] text-soc-text disabled:opacity-60"
         >
           <option value="low">Low</option>
           <option value="medium">Medium</option>

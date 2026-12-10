@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, ShieldCheck, X } from "lucide-react";
+import { Bell, ChevronDown, Clock, LogOut, Menu, Search, Settings, ShieldCheck, X } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { findNavigationItem } from "@/components/navigation";
@@ -44,6 +44,53 @@ function initials(user: CurrentUser): string {
   const parts = user.username.split(/[._\-\s]+/).filter(Boolean);
   const value = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : user.username.slice(0, 2);
   return value.toUpperCase();
+}
+
+function subscribeClock(callback: () => void): () => void {
+  const timer = window.setInterval(callback, 1_000);
+  return () => window.clearInterval(timer);
+}
+
+function getClockSnapshot(): number {
+  return Math.floor(Date.now() / 1_000);
+}
+
+function getServerClockSnapshot(): number | null {
+  return null;
+}
+
+function LiveClock() {
+  const epochSeconds = useSyncExternalStore(
+    subscribeClock,
+    getClockSnapshot,
+    getServerClockSnapshot,
+  );
+
+  if (epochSeconds == null) {
+    return null;
+  }
+
+  const now = new Date(epochSeconds * 1_000);
+
+  const label = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(now);
+
+  return (
+    <span
+      className="hidden items-center gap-1.5 rounded-full border border-soc-line bg-soc-panel px-3 py-1.5 font-mono text-[10px] tracking-[0.08em] text-soc-muted xl:flex"
+      title={now.toString()}
+      aria-label={`Current time ${label}`}
+    >
+      <Clock className="size-3.5 text-soc-accent" aria-hidden="true" />
+      {label}
+    </span>
+  );
 }
 
 export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
@@ -190,6 +237,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
       </form>
 
       <div className="flex shrink-0 items-center gap-2.5">
+        <LiveClock />
         <span className="hidden items-center gap-1.5 rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-soc-accent xl:flex">
           <ShieldCheck className="size-3.5" aria-hidden="true" />
           {roleLabel}
@@ -227,13 +275,13 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
               {notifications && (notifications.pendingApprovals > 0 || notifications.expiringSoon > 0) ? (
                 <>
                   {notifications.pendingApprovals > 0 ? (
-                    <Link href="/response" onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-text hover:bg-white/5">
+                    <Link href="/response" onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-text hover:bg-soc-raised">
                       {notifications.pendingApprovals} response approval(s) pending
                       <span className="block text-[10px] text-soc-faint">Open Response Center →</span>
                     </Link>
                   ) : null}
                   {notifications.expiringSoon > 0 ? (
-                    <Link href="/firewall" onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-text hover:bg-white/5">
+                    <Link href="/firewall" onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-text hover:bg-soc-raised">
                       {notifications.expiringSoon} block(s) expire within 1 hour
                       <span className="block text-[10px] text-soc-faint">Open Firewall →</span>
                     </Link>
@@ -244,7 +292,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
                 <ul className="mt-1 divide-y divide-soc-line/60" aria-label="Your latest notifications">
                   {myRecent.slice(0, 5).map((item) => (
                     <li key={item.id}>
-                      <Link href={notificationHref(item)} onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-white/5 hover:text-soc-text">
+                      <Link href={notificationHref(item)} onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-soc-raised hover:text-soc-text">
                         <span className="flex items-center gap-2">
                           <span className={`size-1.5 shrink-0 rounded-full ${item.severity === "critical" ? "bg-red-400" : item.severity === "high" ? "bg-orange-400" : "bg-soc-accent"}`} aria-hidden="true" />
                           <span className="truncate font-medium text-soc-text">{item.title}</span>
@@ -262,7 +310,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
                 <ul className="mt-1 divide-y divide-soc-line/60">
                   {notifications.recent.slice(0, 5).map((item) => (
                     <li key={item.id}>
-                      <Link href={item.href} onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-white/5 hover:text-soc-text">
+                      <Link href={item.href} onClick={() => setBellOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-soc-raised hover:text-soc-text">
                         {item.label}
                         <span className="block font-mono text-[9px] text-soc-faint">{item.meta}</span>
                       </Link>
@@ -310,7 +358,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
                 href="/settings"
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-white/5 hover:text-soc-text"
+                className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs text-soc-muted hover:bg-soc-raised hover:text-soc-text"
               >
                 <Settings className="size-3.5" aria-hidden="true" /> Profile & settings
               </Link>
@@ -319,7 +367,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
                 role="menuitem"
                 onClick={handleSignOut}
                 disabled={signingOut}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-soc-muted transition hover:bg-white/5 hover:text-soc-red disabled:opacity-60"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-soc-muted transition hover:bg-soc-raised hover:text-soc-red disabled:opacity-60"
               >
                 <LogOut className="size-3.5" aria-hidden="true" />
                 {signingOut ? "Signing out…" : "Sign out"}
@@ -334,7 +382,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
           className="soc-panel fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] p-3 shadow-2xl"
         >
           <div className="flex items-start gap-2">
-            <Bell className={`mt-0.5 size-4 shrink-0 ${toast.severity === "critical" ? "text-soc-red" : "text-orange-400"}`} aria-hidden="true" />
+            <Bell className={`mt-0.5 size-4 shrink-0 ${toast.severity === "critical" ? "text-soc-red" : "text-orange-600"}`} aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-soc-text">{toast.title}</p>
               <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-soc-muted">{toast.description}</p>

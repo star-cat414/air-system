@@ -4,17 +4,11 @@ A Final Year Project SOC management platform for **network and web security moni
 Windows hosts the control plane; an Ubuntu Server VM runs Wazuh, Suricata, Nginx, UFW and
 SSH; a Kali Linux VM provides controlled attack simulation.
 
-> **Phase 13 status:** Phases 3–12 plus the Notification Center — persisted in-app notifications
-> generated from real alert/incident/response/system events with idempotent dedupe and storm
-> caps, per-user server-side preferences, a polling header bell with toasts, a full
-> `/notifications` page, and optional administrator-configured email (disabled by default).
-> Notification failures never break ingestion, and opening a notification never executes a
-> response.
->
-> Phase 13 is verified by backend tests, frontend lint/typecheck/build and a live smoke test.
-> See [`docs/phase-13-verification-report.md`](docs/phase-13-verification-report.md),
-> [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
-> [`docs/frontend-guide.md`](docs/frontend-guide.md).
+> **Status:** Phases 1–15 are delivered and verified. Continuous Wazuh sync is off by default;
+> response mode is `dry_run`. See [`docs/project-summary.md`](docs/project-summary.md) for the
+> short phase-by-phase list and
+> [`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) for the response
+> safety model.
 
 ## Stack
 
@@ -98,7 +92,6 @@ automated-incident-response/
 │   ├── database-architecture.md
 │   ├── database-setup.md
 │   ├── development.md
-│   ├── phase-1.md
 │   ├── wazuh-integration.md
 │   ├── alert-ingestion-and-normalization.md
 │   ├── incident-management.md
@@ -108,12 +101,8 @@ automated-incident-response/
 │   ├── response-policy-guide.md
 │   ├── api-documentation.md
 │   ├── testing-plan.md
-│   ├── phase-9-verification-report.md
 │   ├── frontend-guide.md
-│   ├── phase-10-verification-report.md
-│   ├── phase-11-verification-report.md
-│   ├── phase-12-verification-report.md
-│   └── phase-13-verification-report.md
+│   └── project-summary.md
 ├── AGENTS.md
 └── README.md
 ```
@@ -294,7 +283,7 @@ Highlights:
 
 ```powershell
 cd backend
-python -m alembic current   # b7c1e4f2a9d0 (head)
+python -m alembic current   # d4a6b8c3e5f7 (head)
 python -m alembic check     # no new upgrade operations
 ```
 
@@ -328,127 +317,30 @@ relationship and deletion rule.
   or overwrites existing alerts. A per-process lock rejects overlapping syncs (`409`).
 - Development servers bind to loopback. `AUTH_COOKIE_SECURE=true` is required in production.
 
-## Phase 3–13 scope
+## Implementation phases (1?15)
 
-Phase 3 delivered: JWT authentication with Argon2 hashing, configurable token expiry, RBAC
-for Administrator/Analyst/Operator (plus the legacy Viewer role), reusable FastAPI guards
-(`get_current_user`, `require_authenticated_user`, `require_roles`, `require_permissions`),
-administrator user-management endpoints, audit logging of login/password/user/role events,
-an initial-admin CLI, a protected Next.js login flow with role-aware navigation, a new
-Alembic migration and expanded tests.
+All planned phases are delivered. The short step-by-step list lives in
+[`docs/project-summary.md`](docs/project-summary.md); the full audit is the root
+`PROJECT_SUMMARY.md`. Per-feature detail stays in the docs under `docs/`.
 
-Phase 4 delivered: backend-only Wazuh Manager and Indexer clients (TLS verification, bounded
-retries, safe error categories), `wazuh:read` / `wazuh:sync` permissions, health/manager/agent
-/alert endpoints, normalized alert synchronization with dedupe and raw-JSON preservation, an
-opt-in single-process background scheduler, a protected Next.js Wazuh monitoring page, and
-mocked-API + PostgreSQL-backed tests.
-
-Phase 5 delivered: a reusable ingestion pipeline (`app/services/alert_ingestion/`) that fetches
-paged documents from the existing Indexer client, validates and normalizes them (generic Wazuh,
-Suricata and Nginx field mappings, IPv4/IPv6 and port validation, UTC timestamps), deduplicates
-by stable document ID with a documented fingerprint fallback, inserts per-batch into the existing
-`alerts` table with the raw JSON preserved, and persists run statistics in `system_status`.
-Stored alerts are exposed via `GET /api/alerts` (+ detail), `POST /api/alerts/ingest` and
-`GET /api/alerts/ingestion/status` under the existing RBAC permissions; the Phase 4 sync endpoint
-now runs the same pipeline. The Next.js `/alerts` page shows summary cards, filters, a paginated
-table, alert detail with raw JSON, and ingestion status. See
-[`docs/alert-ingestion-and-normalization.md`](docs/alert-ingestion-and-normalization.md).
-
-Phase 6 delivered: incident CRUD/list/statistics APIs under the existing RBAC permissions
-(Analyst create/update/assign, Operator read + operational notes, Viewer read), creation from
-one or more stored alerts with an optional documented rule-level severity suggestion that never
-overwrites manual severity, a validated lifecycle (summary required to resolve, admin-only
-reopen of closed incidents), sequence-generated incident numbers (`INC-<year>-<seq>`),
-alert association/removal that preserves alert records and maintains first/last seen,
-assignment validation (active Analyst/Operator/Admin only), append-only investigation notes,
-and a chronological timeline backed by the existing audit log — plus the Next.js Incidents
-list/detail workspace. See [`docs/incident-management.md`](docs/incident-management.md).
-
-Phase 7 delivered: the decision-only policy engine — policy CRUD/enable/disable/soft-delete with
-versioning and audit history (admin manages; Analyst/Operator read), a safe declarative
-condition system, deterministic priority-ordered evaluation with exclusions, thresholds,
-cooldowns, an explicit conflict rule (same-priority conflicting actions → `NO_ACTION`), IP
-safety suppression for protected/invalid/missing targets, explainable dry-run decisions stored
-as `policy_evaluation` response actions (including `REQUIRE_APPROVAL` → approve/reject, still
-never executed), evaluation listing/detail APIs, optional auto-evaluation of newly ingested
-alerts (`POLICY_AUTO_EVALUATION_ENABLED`), and the Next.js Policies workspace. See
-[`docs/policy-engine.md`](docs/policy-engine.md).
-
-Phase 8 delivered: secure SSH integration (Paramiko, key-only auth, strict known-hosts
-verification, timeouts) to the verified restricted helper
-(`/usr/local/sbin/ir-ufw-helper`, JSON stdin/stdout, `status|block|unblock` only), health/status/
-rules/blocked-IP/action endpoints under `firewall:read`/`firewall:execute` RBAC, manual
-block/unblock with strict IP validation, protected-IP/CIDR refusal, meaningful-reason
-requirement, idempotency, post-change UFW verification, dual dry-run switches (backend +
-helper) defaulting to simulation, `BlockedIP`/`ResponseAction`/audit recording, and the Next.js
-Firewall workspace. No migration was needed (existing models suffice) and no automatic
-incident-triggered response exists yet. See [`docs/ubuntu-firewall-integration.md`](docs/ubuntu-firewall-integration.md).
-
-Phase 9 delivered: the automated response engine on top of Phases 5/7/8 — persisted response
-modes (always starting at `dry_run`; `auto_block` only via explicit administrator action and
-still subject to policy approvals, protected-IP checks and both Phase 8 dry-run env/helper
-gates), approve/reject execution orchestration, temporary blocks with per-policy/default
-durations, a scheduler-driven verified expiration sweep with retry backoff, `/api/response/*`
-status/config/actions/expiring-blocks endpoints, and complete audit history. See
-[`docs/automated-response-workflow.md`](docs/automated-response-workflow.md) and
-[`docs/response-policy-guide.md`](docs/response-policy-guide.md).
-
-Phase 10 delivered: the modern colorful SOC dashboard — token-based dark/light design system
-(midnight navy, blue/violet/cyan gradients), collapsible sidebar + mobile drawer, header global
-search/notifications/theme/profile menu, Recharts Overview (range-filtered time series,
-severity/category/incident/response charts) and Reports (CSV export from live data, print/PDF),
-Response Center with mode banner + admin mode controls and pending approvals, Response History
-with result filters, a real Audit Logs page, honest System Health service probes, Settings with
-profile/theme/notification preferences, an alerts category filter and detail drawer — backed by
-two additive read-only endpoints (`GET /api/dashboard/overview`, `GET /api/audit-logs`). No
-mock/demo data is used anywhere. See `docs/frontend-guide.md`.
-
-Phase 11 delivered: investigation workspace upgrades on the Phase 6 incident system — lifecycle
-extended with `contained` and explanation-required `false_positive` (admin-only reopen), an
-`informational` severity tier, investigation-progress tracking, destination-IP filtering,
-note kinds (`note`/`finding`/`false_positive`) with author/admin editing, validated evidence
-references (`incident_evidence`), a merged audit+alert+response timeline, IP investigation from
-observed telemetry (`GET /api/investigation/ip`), and locally managed threat indicators
-(`incident_evidence`/`threat_indicators` via migration `f8b3d9e2c6a4`) with telemetry sync —
-no external intelligence services, no firewall execution from investigation pages. See
-`docs/phase-11-verification-report.md`.
-
-Phase 12 delivered: SOC Reports & Security Analytics — range-synchronized KPI cards (alerts by
-severity, incidents by status incl. false positives, response outcomes, firewall blocks),
-alert/incident/response trend charts, attack-category and severity distributions,
-backend-generated CSV (formula-injection-safe, 1,000-row cap) and PDF (ReportLab) exports for
-seven report types, audit-backed report history, and custom-range/severity/category filters
-(max 90 days). See `docs/phase-12-verification-report.md`.
-
-Phase 13 delivered: Notification Center — persisted per-user in-app notifications from real
-events (critical/high/repeated alerts, incident lifecycle, response approvals/executions/
-failures/expiry, verified ingestion failures), idempotent dedupe with storm caps, per-user
-server-side preferences with optional SMTP email (disabled by default, admin-configured),
-a polling header bell with toasts, and the `/notifications` page (migration `d4a6b8c3e5f7`).
-See `docs/phase-13-verification-report.md`.
-
-Not delivered: automated incident creation/correlation and Docker. Phase 5
-adds one additive Alembic migration (`a1c5e7f9b2d4`) with optional nullable source-specific
-columns on `alerts`; Phase 6 adds `c6e8b3d5a729` (incident number sequence/columns, lifecycle
-status constraint and the append-only `incident_notes` table); Phase 7 adds `d7f1a9c3b508`
-(policy conditions/priority/versioning, decision-record fields on `response_actions`); Phase 8
-adds no migration; Phase 9 adds `e9a2f7c5d8b1` (approval/expiry fields, policy block duration,
-executing/unblock-pending statuses); Phase 11 adds `f8b3d9e2c6a4` (evidence/threat-indicator
-tables, note kind, lifecycle/severity check expansions); Phase 12 adds no migration; Phase 13
-adds `d4a6b8c3e5f7` (`notifications` + `notification_preferences`, dedupe unique constraint and
-recipient indexes). No existing
-alert rows are modified or deleted.
+| Milestone | Phases |
+|---|---|
+| Core platform | 1 Foundation ? 2 Database ? 3 Auth/RBAC |
+| Monitoring & detection | 4 Wazuh ? 5 Ingestion |
+| Security operations | 6 Incidents ? 7 Policies ? 8 Firewall ? 9 Response |
+| Console & analytics | 10 Dashboard ? 11 Investigation ? 12 Reports ? 13 Notifications |
+| Assurance & automation | 14 Security testing ? 15 Continuous monitoring |
 
 ## Manual remaining setup
 
 1. Create the `automated_incident_response` database and `air_user` role (see
    [`docs/database-setup.md`](docs/database-setup.md)).
 2. Set `DATABASE_URL` and a generated `JWT_SECRET_KEY` in `backend/.env`.
-3. Run `python -m alembic upgrade head` to apply the Phase 2, Phase 3, Phase 5–7 and Phase 9
-   migrations (all additive; approve the development-database upgrade explicitly — the test
-   suite applies migrations to the disposable `_test` database automatically). Phase 8 adds no
-   migration. The response engine starts in `dry_run`; enable `auto_block` only via the admin
-   API after reviewing dry-run decisions (see `docs/automated-response-workflow.md`).
+3. Run `python -m alembic upgrade head` to apply all migrations (additive only; approve the
+   development-database upgrade explicitly — the test suite migrates the disposable `_test`
+   database automatically). The response engine starts in `dry_run`; enable `auto_block` only
+   via the admin API after reviewing dry-run decisions (see
+   `docs/automated-response-workflow.md`).
 4. Run `python -m app.cli.create_admin` to create the first administrator.
 5. Restart the backend and confirm `/api/system/database-health` reports `connected`.
 6. Set the `WAZUH_*` variables in `backend/.env`, install/point to the Wazuh CA, and run the
@@ -467,7 +359,6 @@ alert rows are modified or deleted.
 - [Database architecture and relationships](docs/database-architecture.md)
 - [PostgreSQL setup and migrations](docs/database-setup.md)
 - [Local development](docs/development.md)
-- [Phase 1 checklist](docs/phase-1.md)
 - [Wazuh integration and connectivity checks](docs/wazuh-integration.md)
 - [Alert ingestion and normalization](docs/alert-ingestion-and-normalization.md)
 - [Incident management](docs/incident-management.md)
@@ -477,10 +368,6 @@ alert rows are modified or deleted.
 - [Response policy guide](docs/response-policy-guide.md)
 - [API documentation](docs/api-documentation.md)
 - [Testing plan](docs/testing-plan.md)
-- [Phase 9 verification report](docs/phase-9-verification-report.md)
 - [Frontend guide](docs/frontend-guide.md)
-- [Phase 10 verification report](docs/phase-10-verification-report.md)
-- [Phase 11 verification report](docs/phase-11-verification-report.md)
-- [Phase 12 verification report](docs/phase-12-verification-report.md)
-- [Phase 13 verification report](docs/phase-13-verification-report.md)
+- [Implementation phases (1–15)](docs/project-summary.md)
 - [Agent/coding rules](AGENTS.md)

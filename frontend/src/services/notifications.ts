@@ -4,6 +4,7 @@ import { fetchAsCurrentUser } from "@/lib/auth";
 import type {
   NotificationListResponse,
   NotificationPreferences,
+  TelegramStatus,
 } from "@/types";
 
 const READ_TIMEOUT_MS = 30_000;
@@ -41,6 +42,18 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
   try {
     return await fetchAsCurrentUser<NotificationPreferences>(
       "/api/notification-preferences",
+      undefined,
+      READ_TIMEOUT_MS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function getTelegramStatus(): Promise<TelegramStatus | null> {
+  try {
+    return await fetchAsCurrentUser<TelegramStatus>(
+      "/api/notifications/telegram/status",
       undefined,
       READ_TIMEOUT_MS,
     );

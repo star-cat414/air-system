@@ -40,6 +40,7 @@ from app.models.incident import Incident
 from app.models.policy import Policy
 from app.models.response_action import ResponseAction
 from app.schemas.policy import PolicyDecisionRead
+from app.services import virustotal_service, whitelist_service
 from app.services.audit_service import record_audit
 from app.services.policy_engine.conditions import (
     effective_conditions,
@@ -321,6 +322,60 @@ def evaluate_alert(
         conflict=conflict,
         evaluation=evaluation,
     )
+
+    # Phase 16 enrichment: whitelist suppression runs before VirusTotal, and
+    # neither can ever authorize an action. A whitelist match forces IGNORE;
+    # a VirusTotal verdict only annotates the decision and, at/above the
+    # threshold, marks it eligible for human review. Errors/unknowns never
+    # become malicious and never trigger a response.
+    whitelist_match = whitelist_service.match_ip(session, alert.source_ip)
+    evaluation["whitelist"] = whitelist_match.to_dict()
+    if whitelist_match.matched:
+        evaluation["virustotal"] = {
+            "reputation": virustotal_service.REPUTATION_UNKNOWN,
+            "source": "skipped_whitelist",
+            "eligible_for_review": False,
+            "manual_review": False,
+            "malicious_count": 0,
+            "threshold": int(settings.virustotal_malicious_threshold),
+        }
+        decision = PolicyDecision(
+            decision_type=DecisionType.IGNORE,
+            reason=(
+                f"Alert source {alert.source_ip} is whitelisted "
+                f"({whitelist_match.reason}); no response action is permitted."
+            ),
+            matched_policy_id=decision.matched_policy_id,
+            matched_policy_name=decision.matched_policy_name,
+            intended_action=None,
+            evaluation=evaluation,
+        )
+    else:
+        if winner is None:
+            # No policy matched (or policies conflicted): there is no response
+            # candidate, so an external reputation lookup is unnecessary and
+            # would only waste quota/rate limit.
+            evaluation["virustotal"] = {
+                "reputation": virustotal_service.REPUTATION_UNKNOWN,
+                "source": "skipped_no_policy",
+                "eligible_for_review": False,
+                "manual_review": False,
+                "malicious_count": 0,
+                "threshold": int(settings.virustotal_malicious_threshold),
+            }
+            evaluation["virustotal_recommendation"] = "skipped_no_policy"
+        else:
+            reputation = virustotal_service.evaluate_ip(
+                session, alert.source_ip, settings=settings
+            )
+            evaluation["virustotal"] = reputation.to_dict()
+            if reputation.reputation == virustotal_service.REPUTATION_MALICIOUS:
+                evaluation["virustotal_recommendation"] = "eligible_for_review"
+            elif reputation.manual_review:
+                evaluation["virustotal_recommendation"] = "manual_review"
+            else:
+                evaluation["virustotal_recommendation"] = "low_risk"
+
     decision.evaluation_timestamp = evaluated_at
     decision.evaluation["intended_action"] = decision.intended_action
 
@@ -340,7 +395,11 @@ def evaluate_alert(
         dedupe_key=dedupe_key,
     )
     session.add(row)
-    if winner is not None and conflict is None:
+    if (
+        winner is not None
+        and conflict is None
+        and decision.decision_type != DecisionType.IGNORE
+    ):
         winner.last_triggered_at = evaluated_at
     session.flush()
 

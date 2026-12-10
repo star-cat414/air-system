@@ -5,8 +5,10 @@ import type {
   AuditLogListResponse,
   DashboardOverview,
   ResponseActionListResponse,
+  ResponseActionRecord,
   ResponseConfig,
   ResponseStatus,
+  TimelineResponse,
 } from "@/types";
 
 const READ_TIMEOUT_MS = 20_000;
@@ -133,6 +135,34 @@ export async function listResponseActions(params: {
         page: params.page,
         page_size: params.page_size,
       })}`,
+      undefined,
+      READ_TIMEOUT_MS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function getResponseAction(
+  actionId: string,
+): Promise<ResponseActionRecord | null> {
+  try {
+    return await fetchAsCurrentUser<ResponseActionRecord>(
+      `/api/response/actions/${encodeURIComponent(actionId)}`,
+      undefined,
+      READ_TIMEOUT_MS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function getResponseActionAudit(
+  actionId: string,
+): Promise<TimelineResponse | null> {
+  try {
+    return await fetchAsCurrentUser<TimelineResponse>(
+      `/api/response/actions/${encodeURIComponent(actionId)}/audit`,
       undefined,
       READ_TIMEOUT_MS,
     );

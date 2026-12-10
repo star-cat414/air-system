@@ -118,9 +118,20 @@ No migration: Phase 12 is read-only aggregation over existing tables.
 | `PUT /notification-preferences` | authenticated (own) | Partial update; audit-logged |
 | `POST /notifications/test-email` | `system:settings` | Send test email to the admin's own address; 422 when email unconfigured/failing |
 
+## Continuous synchronization (Phase 15)
+| Endpoint | Auth | Description |
+|---|---|---|
+| `GET /wazuh/sync/status` | `wazuh:read` | Scheduler state (runtime/boot enablement, leader, failures, next run), live tunnel TCP probe, persisted ingestion status |
+| `POST /wazuh/sync/start` | `wazuh:sync` | Runtime-start scheduled sync (advisory-lock single instance; audited) |
+| `POST /wazuh/sync/stop` | `wazuh:sync` | Runtime-stop; cancels task, releases lock (audited) |
+| `POST /wazuh/sync/run-once` | `wazuh:sync` | One manual sync now (same path as `POST /integrations/wazuh/sync`) |
+
+Boot default is `WAZUH_SYNC_ENABLED=false`; see `docs/wazuh-continuous-monitoring.md`
+for tunnel commands, backoff settings and troubleshooting.
+
 Generation events: `alert.new`/`alert.repeated_activity` (ingestion),
 `incident.created|assigned|severity_increased|contained|resolved|false_positive|status_changed`,
 `response.approval_required|approved|rejected|executed|failed|block_expired`,
 `system.health_failed` (verified ingestion failure only). Optional email is
 disabled unless `EMAIL_ENABLED=true` with SMTP settings in `backend/.env`
-(see `docs/phase-13-verification-report.md`). Migration `d4a6b8c3e5f7`.
+(see `docs/project-summary.md`). Migration `d4a6b8c3e5f7`.

@@ -105,7 +105,7 @@ async function PolicyDetailDashboard({
         <div className="flex flex-wrap items-center gap-2">
           <ClipboardList className="size-4 text-soc-accent" aria-hidden="true" />
           <h3 id="policy-overview-title" className="text-sm font-semibold text-soc-text">{policy.name}</h3>
-          <span className={`ml-auto inline-flex rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${policy.is_enabled ? "border-soc-green/30 bg-soc-green/10 text-soc-green" : "border-soc-line-strong bg-black/20 text-soc-muted"}`}>
+          <span className={`ml-auto inline-flex rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${policy.is_enabled ? "border-soc-green/30 bg-soc-green/10 text-soc-green" : "border-soc-line-strong bg-soc-raised text-soc-muted"}`}>
             {policy.is_enabled ? "Enabled" : "Disabled"}
           </span>
         </div>
@@ -182,7 +182,7 @@ async function PolicyDetailDashboard({
           ) : (
             <ul className="mt-4 space-y-3">
               {evaluations.items.map((decision) => (
-                <li key={decision.decision_id} className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+                <li key={decision.decision_id} className="rounded-lg border border-soc-line/80 bg-soc-raised p-3">
                   <p className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono uppercase tracking-[0.08em] text-soc-accent">{decision.decision_type}</span>
                     <span className="text-soc-muted">{decision.execution_status}</span>
@@ -221,7 +221,7 @@ export default async function PolicyDetailPage({
         eyebrow="Governance"
         title="Policy detail"
         description="Versioned policy configuration, change history and dry-run decisions."
-        badge="Phase 7"
+        badge="Decision engine"
         action={
           <Link
             href="/policies"

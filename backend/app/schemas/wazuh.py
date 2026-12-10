@@ -116,6 +116,44 @@ class WazuhSyncRequest(InputModel):
         return self
 
 
+class WazuhTunnelStatus(BaseModel):
+    checked_at: datetime
+    manager_configured: bool
+    manager_port_open: bool | None = None
+    indexer_configured: bool
+    indexer_port_open: bool | None = None
+
+
+class WazuhSyncStatusRead(BaseModel):
+    """Phase 15 scheduler + tunnel + last-ingestion status (no secrets)."""
+
+    scheduler_enabled_by_config: bool
+    scheduler_runtime_enabled: bool
+    scheduler_running: bool
+    scheduler_leader: bool
+    interval_seconds: int = Field(ge=0)
+    lookback_minutes: int = Field(ge=0)
+    max_alerts_per_sync: int = Field(ge=0)
+    retry_base_seconds: int = Field(ge=0)
+    retry_max_seconds: int = Field(ge=0)
+    tunnel: WazuhTunnelStatus
+    last_run_started_at: datetime | None = None
+    last_run_finished_at: datetime | None = None
+    last_success_at: datetime | None = None
+    last_error_category: str | None = None
+    last_error_at: datetime | None = None
+    consecutive_failures: int = Field(default=0, ge=0)
+    next_run_at: datetime | None = None
+    last_fetched: int | None = None
+    last_created: int | None = None
+    last_duplicates: int | None = None
+    ingestion_running: bool = False
+    ingestion_status: str | None = None
+    ingestion_last_successful_sync_at: datetime | None = None
+    ingestion_completed_at: datetime | None = None
+    ingestion_error_summary: str | None = None
+
+
 class WazuhSyncStats(BaseModel):
     status: Literal["completed"] = "completed"
     fetched: int = Field(ge=0)

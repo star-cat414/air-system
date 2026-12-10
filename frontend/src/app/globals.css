@@ -1,6 +1,37 @@
 @import "tailwindcss";
 
+/* Default theme: LIGHT (enterprise SOC palette).
+   Background #F5F7FC · Primary #2563EB · Secondary #7C3AED · Cards #FFFFFF
+   Text #1E293B / #64748B · Success #16A34A · Warning #F59E0B · Critical #DC2626 */
 @theme {
+  --color-soc-bg: #f5f7fc;
+  --color-soc-panel: #ffffff;
+  --color-soc-raised: #eef2f9;
+  --color-soc-line: #e2e8f0;
+  --color-soc-line-strong: #cbd5e1;
+  --color-soc-text: #1e293b;
+  --color-soc-muted: #64748b;
+  --color-soc-faint: #94a3b8;
+  --color-soc-accent: #2563eb;
+  --color-soc-accent-soft: #1d4ed8;
+  --color-soc-cyan: #0891b2;
+  --color-soc-green: #16a34a;
+  --color-soc-amber: #f59e0b;
+  --color-soc-red: #dc2626;
+  --color-soc-violet: #7c3aed;
+
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Dark theme (toggled from the header; persisted in localStorage).
+   Only token values change — every utility/page already reads these vars. */
+html.dark {
+  color-scheme: dark;
   --color-soc-bg: #0b1020;
   --color-soc-panel: #151f35;
   --color-soc-raised: #1b2742;
@@ -16,27 +47,6 @@
   --color-soc-amber: #f59e0b;
   --color-soc-red: #ef4444;
   --color-soc-violet: #8b5cf6;
-
-  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, ui-monospace, monospace;
-}
-
-:root {
-  color-scheme: dark;
-}
-
-/* Light theme (toggled from the header; persisted in localStorage).
-   Only token values change — every utility/page already reads these vars. */
-html.light {
-  color-scheme: light;
-  --color-soc-bg: #eef2f9;
-  --color-soc-panel: #ffffff;
-  --color-soc-raised: #e6edf8;
-  --color-soc-line: #c7d2e4;
-  --color-soc-line-strong: #9fb0cc;
-  --color-soc-text: #152238;
-  --color-soc-muted: #52637f;
-  --color-soc-faint: #7b8aa5;
 }
 
 * {
@@ -54,14 +64,22 @@ body {
   color: var(--color-soc-text);
   background-color: var(--color-soc-bg);
   background-image:
-    linear-gradient(rgba(59, 130, 246, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(59, 130, 246, 0.035) 1px, transparent 1px),
-    radial-gradient(circle at 85% -10%, rgba(139, 92, 246, 0.16), transparent 30rem),
-    radial-gradient(circle at 10% 110%, rgba(6, 182, 212, 0.08), transparent 26rem);
+    linear-gradient(rgba(37, 99, 235, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37, 99, 235, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 85% -10%, rgba(124, 58, 237, 0.07), transparent 30rem),
+    radial-gradient(circle at 10% 110%, rgba(8, 145, 178, 0.05), transparent 26rem);
   background-size: 48px 48px, 48px 48px, auto, auto;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+html.dark body {
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 85% -10%, rgba(139, 92, 246, 0.16), transparent 30rem),
+    radial-gradient(circle at 10% 110%, rgba(6, 182, 212, 0.08), transparent 26rem);
 }
 
 ::selection {
@@ -96,8 +114,16 @@ input {
 
 @layer components {
   .soc-panel {
-    border: 1px solid color-mix(in srgb, var(--color-soc-line) 88%, transparent);
+    border: 1px solid var(--color-soc-line);
     border-radius: 0.875rem;
+    background: var(--color-soc-panel);
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 10px 28px -16px rgba(15, 23, 42, 0.10);
+  }
+
+  html.dark .soc-panel {
+    border-color: color-mix(in srgb, var(--color-soc-line) 88%, transparent);
     background: color-mix(in srgb, var(--color-soc-panel) 88%, transparent);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.025) inset,
@@ -135,11 +161,24 @@ input {
     transform: translateY(-2px);
     border-color: var(--color-soc-line-strong);
     box-shadow:
+      0 2px 4px rgba(15, 23, 42, 0.05),
+      0 18px 38px -20px rgba(15, 23, 42, 0.16);
+  }
+
+  html.dark .soc-card-hover:hover {
+    box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.04) inset,
       0 20px 44px -28px rgba(2, 6, 23, 0.85);
   }
 
   .soc-gradient-text {
+    background: linear-gradient(92deg, #2563eb, #7c3aed);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  html.dark .soc-gradient-text {
     background: linear-gradient(92deg, #60a5fa, #a78bfa 55%, #22d3ee);
     -webkit-background-clip: text;
     background-clip: text;

@@ -47,6 +47,9 @@ class Permission(StrEnum):
     POLICIES_READ = "policies:read"
     POLICIES_MANAGE = "policies:manage"
 
+    WHITELIST_READ = "whitelist:read"
+    WHITELIST_MANAGE = "whitelist:manage"
+
     AUDIT_READ = "audit:read"
     REPORTS_READ = "reports:read"
 
@@ -70,6 +73,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.FIREWALL_READ,
             Permission.RESPONSE_ACTIONS_READ,
             Permission.REPORTS_READ,
+            Permission.WHITELIST_READ,
         }
     ),
     RoleName.OPERATOR: frozenset(
@@ -82,6 +86,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.FIREWALL_READ,
             Permission.FIREWALL_EXECUTE,
             Permission.RESPONSE_ACTIONS_READ,
+            Permission.WHITELIST_READ,
         }
     ),
     # Read-only legacy role retained from Phase 2. It cannot mutate anything.
@@ -93,6 +98,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.FIREWALL_READ,
             Permission.RESPONSE_ACTIONS_READ,
             Permission.REPORTS_READ,
+            Permission.WHITELIST_READ,
         }
     ),
 }

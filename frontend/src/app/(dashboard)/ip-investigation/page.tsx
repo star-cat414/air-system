@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 
 function formatTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
@@ -126,7 +126,7 @@ async function IpDashboard({ address }: { address?: string }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Timestamp</th>
                   <th scope="col" className="px-4 py-3 font-medium">Severity</th>
@@ -167,7 +167,7 @@ async function IpDashboard({ address }: { address?: string }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Action</th>
                   <th scope="col" className="px-4 py-3 font-medium">Decision</th>
@@ -208,7 +208,7 @@ export default async function IpInvestigationPage({
         eyebrow="Operations"
         title="IP investigation"
         description="Locally observed telemetry for an address: alerts, incidents, categories and response actions. No external lookups are made."
-        badge="Phase 11 · Investigation"
+        badge="Investigation"
       />
       <section className="soc-panel mb-5 p-4" aria-labelledby="ip-search-title">
         <h3 id="ip-search-title" className="text-sm font-semibold text-soc-text">Look up an address</h3>

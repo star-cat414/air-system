@@ -24,23 +24,23 @@ import type {
 } from "@/types";
 
 const COLORS = {
-  critical: "#EF4444",
+  critical: "#DC2626",
   high: "#F97316",
-  medium: "#FACC15",
-  low: "#3B82F6",
-  violet: "#8B5CF6",
-  cyan: "#06B6D4",
-  green: "#10B981",
-  red: "#EF4444",
+  medium: "#F59E0B",
+  low: "#2563EB",
+  violet: "#7C3AED",
+  cyan: "#0891B2",
+  green: "#16A34A",
+  red: "#DC2626",
   amber: "#F59E0B",
   gray: "#64748B",
 };
 
 const tooltipStyle = {
-  backgroundColor: "#151F35",
-  border: "1px solid #263354",
+  backgroundColor: "#FFFFFF",
+  border: "1px solid #E2E8F0",
   borderRadius: "10px",
-  color: "#E8EEF9",
+  color: "#1E293B",
   fontSize: "11px",
 } as const;
 
@@ -63,23 +63,23 @@ export function AlertsTrendChart({ data }: { data: DashboardTimeBucket[] }) {
     <div className="h-72 w-full" role="img" aria-label="Alerts over time by severity">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
-          <CartesianGrid stroke="#263354" strokeOpacity={0.5} vertical={false} />
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.5} vertical={false} />
           <XAxis
             dataKey="bucket"
             tickFormatter={formatBucket}
-            tick={{ fill: "#9AA8C7", fontSize: 10 }}
+            tick={{ fill: "#64748B", fontSize: 10 }}
             axisLine={{ stroke: "#263354" }}
             tickLine={false}
             minTickGap={24}
           />
-          <YAxis tick={{ fill: "#9AA8C7", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
           <Area type="monotone" dataKey="critical" stackId="1" stroke={COLORS.critical} fill={COLORS.critical} fillOpacity={0.55} name="Critical" />
           <Area type="monotone" dataKey="high" stackId="1" stroke={COLORS.high} fill={COLORS.high} fillOpacity={0.55} name="High" />
           <Area type="monotone" dataKey="medium" stackId="1" stroke={COLORS.medium} fill={COLORS.medium} fillOpacity={0.45} name="Medium" />
           <Area type="monotone" dataKey="low" stackId="1" stroke={COLORS.low} fill={COLORS.low} fillOpacity={0.45} name="Low" />
-          <Line type="monotone" dataKey="total" stroke="#E8EEF9" strokeWidth={1.5} dot={false} name="Total" />
+          <Line type="monotone" dataKey="total" stroke="#1E293B" strokeWidth={1.5} dot={false} name="Total" />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -115,7 +115,7 @@ export function SeverityDonut({
             innerRadius="62%"
             outerRadius="88%"
             paddingAngle={2}
-            stroke="#0B1020"
+            stroke="#FFFFFF"
             strokeWidth={2}
           >
             {data.map((entry) => (
@@ -123,7 +123,7 @@ export function SeverityDonut({
             ))}
           </Pie>
           <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => [`${value}`, String(name)]} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
         </PieChart>
       </ResponsiveContainer>
     </div>
@@ -138,17 +138,17 @@ export function CategoryBarChart({ data }: { data: DashboardCategoryCount[] }) {
     <div className="h-64 w-full" role="img" aria-label="Attack categories">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }}>
-          <CartesianGrid stroke="#263354" strokeOpacity={0.5} horizontal={false} />
-          <XAxis type="number" tick={{ fill: "#9AA8C7", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.5} horizontal={false} />
+          <XAxis type="number" tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
           <YAxis
             type="category"
             dataKey="category"
-            tick={{ fill: "#C7D2E4", fontSize: 10 }}
+            tick={{ fill: "#475569", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
             width={150}
           />
-          <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(59,130,246,0.08)" }} />
+          <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(37,99,235,0.08)" }} />
           <Bar dataKey="count" name="Alerts" radius={[0, 8, 8, 0]} fill={COLORS.violet} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
@@ -182,7 +182,7 @@ export function IncidentStatusDonut({ counts }: { counts: Record<string, number>
             innerRadius="62%"
             outerRadius="88%"
             paddingAngle={2}
-            stroke="#0B1020"
+            stroke="#FFFFFF"
             strokeWidth={2}
           >
             {data.map((entry) => (
@@ -190,7 +190,7 @@ export function IncidentStatusDonut({ counts }: { counts: Record<string, number>
             ))}
           </Pie>
           <Tooltip contentStyle={tooltipStyle} formatter={(value, name) => [`${value}`, String(name)]} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
         </PieChart>
       </ResponsiveContainer>
     </div>
@@ -202,18 +202,18 @@ export function ResponseActivityChart({ data }: { data: DashboardResponseBucket[
     <div className="h-64 w-full" role="img" aria-label="Automated response activity">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
-          <CartesianGrid stroke="#263354" strokeOpacity={0.5} vertical={false} />
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.5} vertical={false} />
           <XAxis
             dataKey="bucket"
             tickFormatter={formatBucket}
-            tick={{ fill: "#9AA8C7", fontSize: 10 }}
+            tick={{ fill: "#64748B", fontSize: 10 }}
             axisLine={{ stroke: "#263354" }}
             tickLine={false}
             minTickGap={24}
           />
-          <YAxis tick={{ fill: "#9AA8C7", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
           <Bar dataKey="succeeded" stackId="a" fill={COLORS.green} name="Succeeded" radius={[0, 0, 0, 0]} />
           <Bar dataKey="simulated" stackId="a" fill={COLORS.amber} name="Simulated" />
           <Bar dataKey="pending" stackId="a" fill={COLORS.low} name="Pending" />
@@ -227,10 +227,10 @@ export function ResponseActivityChart({ data }: { data: DashboardResponseBucket[
 
 const INCIDENT_TREND_COLORS: Record<string, string> = {
   new: "#F59E0B",
-  open: "#3B82F6",
+  open: "#2563EB",
   investigating: "#F97316",
-  contained: "#8B5CF6",
-  resolved: "#10B981",
+  contained: "#7C3AED",
+  resolved: "#16A34A",
   closed: "#64748B",
   false_positive: "#94A3B8",
 };
@@ -247,18 +247,18 @@ export function IncidentTrendChart({
     <div className="h-64 w-full" role="img" aria-label="Incident trends by status">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
-          <CartesianGrid stroke="#263354" strokeOpacity={0.5} vertical={false} />
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.5} vertical={false} />
           <XAxis
             dataKey="bucket"
             tickFormatter={formatBucket}
-            tick={{ fill: "#9AA8C7", fontSize: 10 }}
+            tick={{ fill: "#64748B", fontSize: 10 }}
             axisLine={{ stroke: "#263354" }}
             tickLine={false}
             minTickGap={24}
           />
-          <YAxis tick={{ fill: "#9AA8C7", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#9AA8C7" }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
           {Object.keys(INCIDENT_TREND_COLORS).map((status) => (
             <Bar
               key={status}

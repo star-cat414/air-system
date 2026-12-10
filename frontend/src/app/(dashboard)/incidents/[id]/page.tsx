@@ -29,8 +29,8 @@ const severityStyles: Record<string, string> = {
   critical: "border-soc-red/30 bg-soc-red/10 text-soc-red",
   high: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   medium: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
-  low: "border-soc-line-strong bg-black/20 text-soc-muted",
-  informational: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+  low: "border-soc-line-strong bg-soc-raised text-soc-muted",
+  informational: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
 const statusStyles: Record<string, string> = {
@@ -38,9 +38,9 @@ const statusStyles: Record<string, string> = {
   open: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
   investigating: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   resolved: "border-soc-green/30 bg-soc-green/10 text-soc-green",
-  closed: "border-soc-line-strong bg-black/20 text-soc-muted",
-  contained: "border-orange-400/30 bg-orange-500/10 text-orange-300",
-  false_positive: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+  closed: "border-soc-line-strong bg-soc-raised text-soc-muted",
+  contained: "border-orange-400/30 bg-orange-500/10 text-orange-600",
+  false_positive: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
 function formatTimestamp(value: string | null | undefined): string {
@@ -233,7 +233,7 @@ async function IncidentDetailDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Timestamp</th>
                   <th scope="col" className="px-4 py-3 font-medium">Severity</th>
@@ -298,7 +298,7 @@ async function IncidentDetailDashboard({
           <ul className="divide-y divide-soc-line/70">
             {incident.evidence.map((item) => (
               <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-                <span className="mt-0.5 rounded border border-soc-line bg-black/20 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-accent">{item.kind}</span>
+                <span className="mt-0.5 rounded border border-soc-line bg-soc-raised px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-accent">{item.kind}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block break-all font-mono text-[11px] text-soc-text">{item.reference}</span>
                   {item.description ? <span className="mt-0.5 block text-xs text-soc-muted">{item.description}</span> : null}
@@ -333,7 +333,7 @@ async function IncidentDetailDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Decision / Action</th>
                   <th scope="col" className="px-4 py-3 font-medium">Target IP</th>
@@ -377,10 +377,10 @@ async function IncidentDetailDashboard({
           ) : (
             <ol className="mt-4 space-y-3">
               {incident.notes.map((note) => (
-                <li key={note.id} className="rounded-lg border border-soc-line/80 bg-black/15 p-3">
+                <li key={note.id} className="rounded-lg border border-soc-line/80 bg-soc-raised p-3">
                   <p className="flex flex-wrap gap-x-2 text-[10px] text-soc-faint">
                     <span className="font-medium text-soc-text">{note.author_username ?? "Unknown user"}</span>
-                    <span className="rounded-full border border-soc-line bg-black/20 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-soc-accent">{note.kind}</span>
+                    <span className="rounded-full border border-soc-line bg-soc-raised px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-soc-accent">{note.kind}</span>
                     <span>{formatTimestamp(note.created_at)}</span>
                     {canUpdate && (note.author_user_id === user.id || user.roles.some((role) => role.name === "administrator")) ? (
                       <span className="ml-auto">
@@ -457,7 +457,7 @@ export default async function IncidentDetailPage({
         eyebrow="Operations"
         title="Incident detail"
         description="Overview, associated alerts, investigation notes and the full incident timeline."
-        badge="Phase 6"
+        badge="Lifecycle"
         action={
           <Link
             href="/incidents"

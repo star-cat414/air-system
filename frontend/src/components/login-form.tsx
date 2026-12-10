@@ -66,7 +66,7 @@ export function LoginForm() {
             required
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="w-full rounded-lg border border-soc-line bg-black/20 py-2.5 pl-10 pr-3.5 text-sm text-soc-text outline-none transition placeholder:text-soc-faint/60 focus:border-soc-accent/50 focus:ring-1 focus:ring-soc-accent/30"
+            className="w-full rounded-lg border border-soc-line bg-white py-2.5 pl-10 pr-3.5 text-sm text-soc-text outline-none transition placeholder:text-soc-faint/60 focus:border-soc-accent/50 focus:ring-1 focus:ring-soc-accent/30"
           />
         </div>
       </label>
@@ -90,7 +90,7 @@ export function LoginForm() {
             required
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
-            className="w-full rounded-lg border border-soc-line bg-black/20 py-2.5 pl-10 pr-3.5 text-sm text-soc-text outline-none transition placeholder:text-soc-faint/60 focus:border-soc-accent/50 focus:ring-1 focus:ring-soc-accent/30"
+            className="w-full rounded-lg border border-soc-line bg-white py-2.5 pl-10 pr-3.5 text-sm text-soc-text outline-none transition placeholder:text-soc-faint/60 focus:border-soc-accent/50 focus:ring-1 focus:ring-soc-accent/30"
           />
         </div>
       </label>
@@ -108,13 +108,13 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-soc-accent/30 bg-soc-accent/10 px-4 py-2.5 text-sm font-medium text-soc-accent transition hover:border-soc-accent/50 hover:bg-soc-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent disabled:cursor-wait disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-lg border border-soc-accent bg-soc-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-soc-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent disabled:cursor-wait disabled:opacity-60"
       >
         {pending ? "Verifying credentials…" : "Sign in"}
         <ArrowRight className="size-4" aria-hidden="true" />
       </button>
 
-      <p className="rounded-lg border border-soc-line/70 bg-black/20 px-3.5 py-2.5 text-[11px] leading-5 text-soc-faint">
+      <p className="rounded-lg border border-soc-line/70 bg-soc-raised px-3.5 py-2.5 text-[11px] leading-5 text-soc-faint">
         Credentials are verified by FastAPI. Your access token is held in an
         HttpOnly cookie and is never stored in browser storage.
       </p>

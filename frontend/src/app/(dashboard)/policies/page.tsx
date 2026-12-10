@@ -27,8 +27,8 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 20;
 
 const decisionStyles: Record<string, string> = {
-  no_action: "border-soc-line-strong bg-black/20 text-soc-muted",
-  ignore: "border-soc-line-strong bg-black/20 text-soc-muted",
+  no_action: "border-soc-line-strong bg-soc-raised text-soc-muted",
+  ignore: "border-soc-line-strong bg-soc-raised text-soc-muted",
   log_only: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
   create_incident: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
   require_approval: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
@@ -37,7 +37,7 @@ const decisionStyles: Record<string, string> = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
@@ -255,7 +255,7 @@ async function PoliciesDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Name</th>
                   <th scope="col" className="px-4 py-3 font-medium">Action</th>
@@ -284,7 +284,7 @@ async function PoliciesDashboard({
                     </td>
                     <td className="px-4 py-3 text-xs text-soc-muted">{policy.requires_approval ? "Required" : "Not required"}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${policy.is_enabled ? "border-soc-green/30 bg-soc-green/10 text-soc-green" : "border-soc-line-strong bg-black/20 text-soc-muted"}`}>
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${policy.is_enabled ? "border-soc-green/30 bg-soc-green/10 text-soc-green" : "border-soc-line-strong bg-soc-raised text-soc-muted"}`}>
                         {policy.is_enabled ? "Enabled" : "Disabled"}
                       </span>
                     </td>
@@ -333,7 +333,7 @@ async function PoliciesDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Decision</th>
                   <th scope="col" className="px-4 py-3 font-medium">Policy</th>
@@ -386,7 +386,7 @@ export default async function PoliciesPage({
         eyebrow="Governance"
         title="Response policies"
         description="Versioned, declarative policies evaluated in priority order. Every decision is explainable and dry-run — no action is executed."
-        badge="Phase 7 · Decision engine"
+        badge="Decision engine"
       />
       <Suspense fallback={<PoliciesSkeleton />}>
         <PoliciesDashboard params={params} canManage={canManage} />

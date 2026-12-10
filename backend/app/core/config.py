@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     wazuh_sync_max_window_hours: int = Field(default=24, ge=1, le=168)
     wazuh_sync_interval_seconds: int = Field(default=300, ge=30, le=86400)
     wazuh_sync_enabled: bool = False
+    # Phase 15: bounded exponential backoff between failed sync attempts and
+    # the SSH-tunnel TCP probe timeout used before each scheduled run.
+    wazuh_sync_retry_base_seconds: int = Field(default=30, ge=5, le=3600)
+    wazuh_sync_retry_max_seconds: int = Field(default=900, ge=30, le=86400)
+    wazuh_sync_tunnel_probe_timeout_seconds: float = Field(default=2.0, ge=0.2, le=10.0)
 
     # Policy engine (Phase 7). Auto-evaluation only *records decisions*; it
     # never executes firewall or response actions.
@@ -125,6 +130,33 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = True
     smtp_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
     email_max_attempts: int = Field(default=2, ge=1, le=5)
+
+    # VirusTotal IP reputation (Phase 16). Disabled by default: no outbound
+    # request is ever made unless VIRUSTOTAL_ENABLED is true *and* an API key
+    # is configured. The key is backend-only and never serialized.
+    virustotal_enabled: bool = False
+    virustotal_api_key: SecretStr = SecretStr("")
+    virustotal_api_url: str = "https://www.virustotal.com/api/v3"
+    virustotal_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+    virustotal_max_attempts: int = Field(default=2, ge=1, le=5)
+    virustotal_malicious_threshold: int = Field(default=3, ge=1, le=100)
+    virustotal_cache_ttl_seconds: int = Field(default=86_400, ge=0, le=604_800)
+
+    # Telegram notifications (Phase 16). Disabled by default; an administrator
+    # must provide both a bot token and a chat id. Token stays server-side.
+    telegram_enabled: bool = False
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_chat_id: str = ""
+    telegram_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+    telegram_max_attempts: int = Field(default=2, ge=1, le=5)
+
+    # Automatic incident correlation (Phase 16). Disabled by default; when
+    # enabled it only groups alerts into incidents and never executes a
+    # firewall/response action.
+    incident_auto_correlation_enabled: bool = False
+    incident_correlation_window_seconds: int = Field(default=3600, ge=60, le=86_400)
+    incident_correlation_min_alerts: int = Field(default=3, ge=2, le=1000)
+    incident_correlation_severity_threshold: int = Field(default=7, ge=0, le=15)
 
     @field_validator("api_prefix")
     @classmethod
@@ -326,6 +358,14 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def validate_wazuh_sync_retry(self) -> "Settings":
+        if self.wazuh_sync_retry_max_seconds < self.wazuh_sync_retry_base_seconds:
+            raise ValueError(
+                "WAZUH_SYNC_RETRY_MAX_SECONDS must be >= WAZUH_SYNC_RETRY_BASE_SECONDS."
+            )
+        return self
+
+    @model_validator(mode="after")
     def validate_email_config(self) -> "Settings":
         if self.email_enabled and (not self.smtp_host.strip() or not self.smtp_from.strip()):
             raise ValueError(
@@ -337,6 +377,63 @@ class Settings(BaseSettings):
     def email_configured(self) -> bool:
         return bool(
             self.email_enabled and self.smtp_host.strip() and self.smtp_from.strip()
+        )
+
+    @field_validator("virustotal_api_url")
+    @classmethod
+    def validate_virustotal_api_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value:
+            raise ValueError("VIRUSTOTAL_API_URL must not be empty.")
+        parsed = urlsplit(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError(
+                "VIRUSTOTAL_API_URL must be an absolute http(s) URL such as "
+                "https://www.virustotal.com/api/v3."
+            )
+        if parsed.query or parsed.fragment:
+            raise ValueError("VIRUSTOTAL_API_URL must not include a query or fragment.")
+        return value
+
+    @field_validator("telegram_chat_id")
+    @classmethod
+    def validate_telegram_chat_id(cls, value: str) -> str:
+        value = value.strip()
+        if any(ch.isspace() for ch in value):
+            raise ValueError("TELEGRAM_CHAT_ID must not contain whitespace.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_virustotal_config(self) -> "Settings":
+        if self.virustotal_enabled and not self.virustotal_api_key.get_secret_value():
+            raise ValueError(
+                "VIRUSTOTAL_ENABLED requires VIRUSTOTAL_API_KEY to be configured."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validate_telegram_config(self) -> "Settings":
+        if self.telegram_enabled and (
+            not self.telegram_bot_token.get_secret_value()
+            or not self.telegram_chat_id
+        ):
+            raise ValueError(
+                "TELEGRAM_ENABLED requires TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID."
+            )
+        return self
+
+    @property
+    def virustotal_configured(self) -> bool:
+        return bool(
+            self.virustotal_enabled and self.virustotal_api_key.get_secret_value()
+        )
+
+    @property
+    def telegram_configured(self) -> bool:
+        return bool(
+            self.telegram_enabled
+            and self.telegram_bot_token.get_secret_value()
+            and self.telegram_chat_id
         )
 
     @model_validator(mode="after")
@@ -359,6 +456,8 @@ class Settings(BaseSettings):
         ):
             if url and not url.startswith("https://"):
                 raise ValueError(f"{label} must use HTTPS in production.")
+        if self.virustotal_enabled and not self.virustotal_api_url.startswith("https://"):
+            raise ValueError("VIRUSTOTAL_API_URL must use HTTPS in production.")
         return self
 
     @property

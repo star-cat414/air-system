@@ -143,7 +143,7 @@ export default async function SettingsPage() {
         eyebrow="Platform"
         title="Settings"
         description="Profile, appearance, notification preferences and read-only system configuration."
-        badge="Phase 10"
+        badge="Preferences"
       />
       <Suspense
         fallback={

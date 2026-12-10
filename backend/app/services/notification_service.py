@@ -34,8 +34,10 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.exceptions import BusinessRuleError, NotFoundError
 from app.core.permissions import Permission, permissions_for_roles
+from app.integrations.telegram import TelegramClient, TelegramError
 from app.models.alert import Alert
 from app.models.notification import Notification, NotificationPreference
+from app.models.notification_delivery import NotificationDelivery
 from app.models.response_action import ResponseAction
 from app.models.user import User
 from app.schemas.notifications import (
@@ -43,6 +45,8 @@ from app.schemas.notifications import (
     NotificationPreferencesRead,
     NotificationPreferencesUpdate,
     NotificationRead,
+    TelegramStatusRead,
+    TelegramTestRead,
     TestEmailRead,
 )
 from app.services.audit_service import record_audit
@@ -229,6 +233,202 @@ def _maybe_send_email(
 
 
 # --------------------------------------------------------------------------- #
+# Telegram (optional, disabled by default)
+# --------------------------------------------------------------------------- #
+
+
+def _delivery_row(session: Session, dedupe_key: str) -> NotificationDelivery | None:
+    return session.scalar(
+        select(NotificationDelivery).where(
+            NotificationDelivery.channel == "telegram",
+            NotificationDelivery.dedupe_key == dedupe_key,
+        )
+    )
+
+
+def _record_delivery(
+    session: Session,
+    *,
+    dedupe_key: str,
+    status: str,
+    error_class: str | None,
+) -> None:
+    try:
+        with session.begin_nested():
+            row = _delivery_row(session, dedupe_key)
+            if row is None:
+                row = NotificationDelivery(
+                    channel="telegram",
+                    dedupe_key=dedupe_key,
+                    status=status,
+                    error_class=error_class,
+                    attempted_at=datetime.now(UTC),
+                )
+                session.add(row)
+            else:
+                row.status = status
+                row.error_class = error_class
+                row.attempted_at = datetime.now(UTC)
+            session.flush()
+    except Exception:  # noqa: BLE001 - delivery audit must never break the workflow
+        logger.warning("Telegram delivery audit could not be recorded.")
+
+
+def deliver_telegram_event(
+    session: Session,
+    *,
+    dedupe_key: str,
+    title: str,
+    description: str,
+    severity: str,
+    settings: Settings | None = None,
+    client: TelegramClient | None = None,
+) -> str:
+    """Best-effort Telegram delivery. Returns a safe status string.
+
+    Never raises: a failure is recorded and the caller's transaction is not
+    affected. When the channel is disabled this is a clean no-op.
+    """
+
+    settings = settings or get_settings()
+    key = _clean(dedupe_key, 255)
+    if not settings.telegram_configured:
+        return "disabled"
+
+    existing = _delivery_row(session, key)
+    if existing is not None and existing.status == "sent":
+        return "sent"
+
+    text = f"[AIR-SOC] {severity.upper()}: {_clean(title, 200)}\n\n{_clean(description, 3500)}"
+    status = "failed"
+    error_class: str | None = None
+    owns_client = client is None
+    try:
+        if client is None:
+            client = TelegramClient.from_settings(settings)
+        client.send_message(text)
+        status = "sent"
+    except TelegramError as exc:
+        error_class = exc.category.value
+        logger.warning(
+            "Telegram delivery failed event=%s category=%s", key, exc.category.value
+        )
+    except Exception as exc:  # noqa: BLE001 - never break the workflow
+        error_class = "unexpected_error"
+        logger.warning("Telegram delivery crashed event=%s error=%s", key, type(exc).__name__)
+    finally:
+        if owns_client and client is not None and hasattr(client, "close"):
+            client.close()
+
+    _record_delivery(session, dedupe_key=key, status=status, error_class=error_class)
+    return status
+
+
+def telegram_status_for(
+    session: Session,
+    dedupe_key: str,
+    *,
+    settings: Settings | None = None,
+) -> str:
+    settings = settings or get_settings()
+    if not settings.telegram_configured:
+        return "disabled"
+    row = _delivery_row(session, _clean(dedupe_key, 255))
+    if row is None:
+        return "not_sent"
+    if row.status == "failed" and row.error_class:
+        return f"failed:{row.error_class}"
+    return row.status
+
+
+def telegram_status_for_response(
+    session: Session,
+    response_id: uuid.UUID,
+    *,
+    settings: Settings | None = None,
+) -> str:
+    """Return the latest Telegram status for any event of one response action."""
+
+    settings = settings or get_settings()
+    if not settings.telegram_configured:
+        return "disabled"
+    prefix = f"response:{response_id}:"
+    row = session.scalar(
+        select(NotificationDelivery)
+        .where(
+            NotificationDelivery.channel == "telegram",
+            NotificationDelivery.dedupe_key.like(f"{prefix}%"),
+        )
+        .order_by(NotificationDelivery.attempted_at.desc())
+        .limit(1)
+    )
+    if row is None:
+        return "not_sent"
+    if row.status == "failed" and row.error_class:
+        return f"failed:{row.error_class}"
+    return row.status
+
+
+def telegram_status(
+    session: Session, *, settings: Settings | None = None
+) -> TelegramStatusRead:
+    """Safe Telegram channel status for the dashboard (no secrets, ever)."""
+
+    settings = settings or get_settings()
+    row = session.scalar(
+        select(NotificationDelivery)
+        .where(NotificationDelivery.channel == "telegram")
+        .order_by(NotificationDelivery.attempted_at.desc())
+        .limit(1)
+    )
+    return TelegramStatusRead(
+        enabled=settings.telegram_enabled,
+        configured=settings.telegram_configured,
+        last_status=row.status if row else None,
+        last_error_class=row.error_class if row else None,
+        last_attempted_at=row.attempted_at if row else None,
+    )
+
+
+def send_test_telegram(
+    session: Session,
+    *,
+    actor: User,
+    ip_address: str | None,
+    settings: Settings | None = None,
+) -> TelegramTestRead:
+    """Send one operator-requested Telegram test message (admins only).
+
+    Returns a safe status instead of raising when the channel is disabled,
+    so the dashboard can explain the state. Never logs the token/chat id.
+    """
+
+    settings = settings or get_settings()
+    status = deliver_telegram_event(
+        session,
+        dedupe_key=f"telegram-test:{uuid.uuid4()}",
+        title="Telegram test notification",
+        description=(
+            "This is a test message from the AIR-SOC dashboard. "
+            "No security event occurred; this only verifies Telegram delivery."
+        ),
+        severity="info",
+        settings=settings,
+    )
+    record_audit(
+        session,
+        action="notification.telegram_test_requested",
+        resource_type="notification",
+        resource_id=str(actor.id),
+        user_id=actor.id,
+        ip_address=ip_address,
+        details={"status": status},
+    )
+    session.flush()
+    return TelegramTestRead(sent=status == "sent", status=status)
+
+
+# --------------------------------------------------------------------------- #
 # Core creation
 # --------------------------------------------------------------------------- #
 
@@ -401,7 +601,9 @@ def _incident_recipients(session: Session, incident: Any, actor: User | None) ->
     return None  # fall back to permission-based resolution by caller
 
 
-def notify_incident_created(session: Session, incident: Any, actor: User, settings: Settings | None = None) -> None:
+def notify_incident_created(
+    session: Session, incident: Any, actor: User | None, settings: Settings | None = None
+) -> None:
     recipients = _incident_recipients(session, incident, actor)
     notify_safely(
         session,
@@ -416,7 +618,15 @@ def notify_incident_created(session: Session, incident: Any, actor: User, settin
         related_entity_id=str(incident.id),
         recipient_ids=recipients,
         permission=None if recipients is not None else Permission.INCIDENTS_READ,
-        exclude_user_ids=[actor.id],
+        exclude_user_ids=[actor.id] if actor is not None else [],
+    )
+    deliver_telegram_event(
+        session,
+        settings=settings,
+        dedupe_key=f"incident:{incident.id}:created",
+        title=f"Incident {incident.incident_number} created",
+        description=str(incident.title),
+        severity=str(incident.severity),
     )
 
 
@@ -559,6 +769,14 @@ def notify_response_event(
         related_entity_id=str(row.id),
         permission=permission,
         exclude_user_ids=[actor.id] if actor is not None else [],
+    )
+    deliver_telegram_event(
+        session,
+        settings=settings,
+        dedupe_key=f"response:{row.id}:{kind}",
+        title=title,
+        description=description,
+        severity=severity,
     )
 
 

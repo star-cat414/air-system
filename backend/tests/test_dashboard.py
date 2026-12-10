@@ -234,3 +234,25 @@ def test_alerts_category_filter(
 
     by_source = api.get("/api/alerts", headers=headers, params={"category": "suricata"})
     assert {item["wazuh_alert_id"] for item in by_source.json()["items"]} == {"cat-suricata"}
+
+
+def test_dashboard_overview_short_ranges(
+    api: TestClient, db_session: Session, users: dict[str, User]
+) -> None:
+    headers = auth_header(users["viewer"])
+    _alert(db_session, "range-now", rule_level=15)
+
+    quarter = api.get("/api/dashboard/overview", headers=headers, params={"range_hours": 0.25})
+    assert quarter.status_code == 200, quarter.text
+    body = quarter.json()
+    assert body["range_hours"] == 0.25
+    assert body["alerts_total"] >= 1
+    assert len(body["timeseries"]) >= 1
+    assert sum(bucket["total"] for bucket in body["timeseries"]) >= 1
+
+    one_hour = api.get("/api/dashboard/overview", headers=headers, params={"range_hours": 1})
+    assert one_hour.status_code == 200, one_hour.text
+    assert one_hour.json()["range_hours"] == 1
+
+    invalid = api.get("/api/dashboard/overview", headers=headers, params={"range_hours": 2})
+    assert invalid.status_code == 422

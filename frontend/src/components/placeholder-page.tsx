@@ -51,10 +51,10 @@ export function PlaceholderPage({
               Module scaffolded
             </p>
             <h3 className="mt-2 text-lg font-semibold text-soc-text">
-              Interface ready for the next phase
+              Interface ready for backend data
             </h3>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-soc-muted">
-              This route is part of the Phase 1 navigation foundation. It does
+              This route does
               not read live security data, execute firewall changes, or claim
               operational status. Backend behavior will be added behind the
               FastAPI API boundary.
@@ -68,7 +68,7 @@ export function PlaceholderPage({
                 {capabilities.map((capability) => (
                   <li
                     key={capability}
-                    className="flex items-start gap-2.5 rounded-lg border border-soc-line/70 bg-black/10 px-3 py-2.5 text-xs leading-5 text-soc-muted"
+                    className="flex items-start gap-2.5 rounded-lg border border-soc-line/70 bg-soc-raised px-3 py-2.5 text-xs leading-5 text-soc-muted"
                   >
                     <Check
                       className="mt-0.5 size-3.5 shrink-0 text-soc-faint"

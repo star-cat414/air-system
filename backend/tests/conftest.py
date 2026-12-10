@@ -14,6 +14,12 @@ os.environ["DATABASE_CONNECT_TIMEOUT_SECONDS"] = "1"
 os.environ["JWT_SECRET_KEY"] = "test-only-jwt-signing-key-do-not-use-outside-tests"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "15"
 os.environ["AUTH_COOKIE_SECURE"] = "false"
+# Keep the suite independent of a developer's local .env. Integration toggles
+# default to the safe/off state; tests that need them on pass explicit Settings.
+os.environ["WAZUH_SYNC_ENABLED"] = "false"
+os.environ["INCIDENT_AUTO_CORRELATION_ENABLED"] = "false"
+os.environ["VIRUSTOTAL_ENABLED"] = "false"
+os.environ["TELEGRAM_ENABLED"] = "false"
 
 # PostgreSQL integration tests read TEST_DATABASE_URL directly from the caller's
 # environment. They are skipped when it is unset, so the default unit-test run never

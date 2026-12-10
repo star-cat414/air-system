@@ -416,3 +416,33 @@ def test_notification_failure_never_breaks_ingestion_hook(
     assert result == []
     # The alert itself is untouched by the notification failure.
     assert db_session.get(Alert, alert.id) is not None
+
+
+def test_telegram_status_and_test_endpoints(
+    api: TestClient, users: dict[str, User]
+) -> None:
+    # Status is readable by any signed-in user and never leaks secrets.
+    # The test-suite environment pins TELEGRAM_ENABLED=false.
+    status = api.get(
+        "/api/notifications/telegram/status", headers=auth_header(users["viewer"])
+    )
+    assert status.status_code == 200, status.text
+    body = status.json()
+    assert body["enabled"] is False
+    assert body["configured"] is False
+    assert "token" not in status.text.lower()
+    assert "chat_id" not in status.text.lower()
+    assert api.get("/api/notifications/telegram/status").status_code == 401
+
+    # Test send is administrator-only.
+    forbidden = api.post(
+        "/api/notifications/telegram/test", headers=auth_header(users["viewer"])
+    )
+    assert forbidden.status_code == 403
+
+    # Disabled channel: clean no-op result, no external call is made.
+    sent = api.post(
+        "/api/notifications/telegram/test", headers=auth_header(users["administrator"])
+    )
+    assert sent.status_code == 200, sent.text
+    assert sent.json() == {"sent": False, "status": "disabled"}

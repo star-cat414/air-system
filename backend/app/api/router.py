@@ -16,6 +16,8 @@ from app.api.routes import (
     response,
     system,
     users,
+    wazuh_sync,
+    whitelist,
 )
 
 api_router = APIRouter()
@@ -32,3 +34,5 @@ api_router.include_router(dashboard.router)
 api_router.include_router(investigation.router)
 api_router.include_router(reports.router)
 api_router.include_router(notifications.router)
+api_router.include_router(wazuh_sync.router)
+api_router.include_router(whitelist.router)

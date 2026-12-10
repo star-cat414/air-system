@@ -1,10 +1,10 @@
 const SEVERITY_STYLES: Record<string, string> = {
-  critical: "border-red-400/30 bg-red-500/10 text-red-400",
-  high: "border-orange-400/30 bg-orange-500/10 text-orange-300",
-  medium: "border-yellow-400/30 bg-yellow-400/10 text-yellow-300",
-  low: "border-blue-400/30 bg-blue-500/10 text-blue-300",
-  informational: "border-slate-400/30 bg-slate-400/10 text-slate-300",
-  info: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+  critical: "border-red-400/30 bg-red-500/10 text-red-600",
+  high: "border-orange-400/30 bg-orange-500/10 text-orange-600",
+  medium: "border-yellow-400/30 bg-yellow-400/10 text-amber-600",
+  low: "border-blue-400/30 bg-blue-500/10 text-blue-600",
+  informational: "border-slate-400/30 bg-slate-400/10 text-slate-600",
+  info: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
 export function severityBadgeClass(severity: string): string {
@@ -22,23 +22,23 @@ export function SeverityBadge({ severity }: { severity: string }) {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  new: "border-yellow-400/30 bg-yellow-400/10 text-yellow-300",
-  open: "border-blue-400/30 bg-blue-500/10 text-blue-300",
-  investigating: "border-orange-400/30 bg-orange-500/10 text-orange-300",
-  resolved: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-  closed: "border-slate-400/30 bg-slate-400/10 text-slate-300",
-  active: "border-red-400/30 bg-red-500/10 text-red-400",
-  succeeded: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-  failed: "border-red-400/30 bg-red-500/10 text-red-400",
-  skipped: "border-slate-400/30 bg-slate-400/10 text-slate-300",
-  pending: "border-yellow-400/30 bg-yellow-400/10 text-yellow-300",
-  pending_approval: "border-orange-400/30 bg-orange-500/10 text-orange-300",
-  approved: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-  rejected: "border-red-400/30 bg-red-500/10 text-red-400",
-  not_applicable: "border-slate-400/30 bg-slate-400/10 text-slate-300",
-  executing: "border-blue-400/30 bg-blue-500/10 text-blue-300",
-  unblocked: "border-slate-400/30 bg-slate-400/10 text-slate-300",
-  expired: "border-slate-400/30 bg-slate-400/10 text-slate-300",
+  new: "border-yellow-400/30 bg-yellow-400/10 text-amber-600",
+  open: "border-blue-400/30 bg-blue-500/10 text-blue-600",
+  investigating: "border-orange-400/30 bg-orange-500/10 text-orange-600",
+  resolved: "border-emerald-400/30 bg-emerald-500/10 text-emerald-600",
+  closed: "border-slate-400/30 bg-slate-400/10 text-slate-600",
+  active: "border-red-400/30 bg-red-500/10 text-red-600",
+  succeeded: "border-emerald-400/30 bg-emerald-500/10 text-emerald-600",
+  failed: "border-red-400/30 bg-red-500/10 text-red-600",
+  skipped: "border-slate-400/30 bg-slate-400/10 text-slate-600",
+  pending: "border-yellow-400/30 bg-yellow-400/10 text-amber-600",
+  pending_approval: "border-orange-400/30 bg-orange-500/10 text-orange-600",
+  approved: "border-emerald-400/30 bg-emerald-500/10 text-emerald-600",
+  rejected: "border-red-400/30 bg-red-500/10 text-red-600",
+  not_applicable: "border-slate-400/30 bg-slate-400/10 text-slate-600",
+  executing: "border-blue-400/30 bg-blue-500/10 text-blue-600",
+  unblocked: "border-slate-400/30 bg-slate-400/10 text-slate-600",
+  expired: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
 export function statusBadgeClass(status: string): string {

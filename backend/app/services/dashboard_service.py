@@ -33,12 +33,14 @@ from app.schemas.dashboard import (
     DashboardTimeBucket,
 )
 
-ALLOWED_RANGES = (24, 168, 720)
+ALLOWED_RANGES = (0.25, 1, 24, 168, 720)
 _PENDING_STATUSES = ("pending", "pending_approval", "approved", "executing", "unblock_pending")
 
 
-def _floor(value: datetime, *, hourly: bool) -> datetime:
-    if hourly:
+def _floor(value: datetime, *, granularity: str) -> datetime:
+    if granularity == "quarter":
+        return value.replace(minute=(value.minute // 15) * 15, second=0, microsecond=0)
+    if granularity == "hour":
         return value.replace(minute=0, second=0, microsecond=0)
     return value.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -62,15 +64,19 @@ def _classify_category(source_type: str | None, category: str | None, decoder: s
     return "Other"
 
 
-def get_overview(session: Session, *, range_hours: int = 24) -> DashboardOverviewRead:
+def get_overview(session: Session, *, range_hours: float = 24) -> DashboardOverviewRead:
     if range_hours not in ALLOWED_RANGES:
-        raise BusinessRuleError("range_hours must be one of 24, 168, or 720.")
+        raise BusinessRuleError("range_hours must be one of 0.25, 1, 24, 168, or 720.")
     now = datetime.now(UTC)
     start = now - timedelta(hours=range_hours)
     previous_start = start - timedelta(hours=range_hours)
-    hourly = range_hours <= 48
-    trunc = "hour" if hourly else "day"
-    step = timedelta(hours=1) if hourly else timedelta(days=1)
+    granularity = "quarter" if range_hours <= 1 else "hour" if range_hours <= 48 else "day"
+    trunc = {"quarter": "minute", "hour": "hour", "day": "day"}[granularity]
+    step = {
+        "quarter": timedelta(minutes=15),
+        "hour": timedelta(hours=1),
+        "day": timedelta(days=1),
+    }[granularity]
 
     # --- alerts: totals + trend -------------------------------------------
     alerts_total = session.scalar(
@@ -96,7 +102,7 @@ def get_overview(session: Session, *, range_hours: int = 24) -> DashboardOvervie
     ).all()
 
     buckets: dict[datetime, DashboardTimeBucket] = {}
-    cursor = _floor(start, hourly=hourly)
+    cursor = _floor(start, granularity=granularity)
     while cursor <= now:
         buckets[cursor] = DashboardTimeBucket(
             bucket=cursor, total=0, critical=0, high=0, medium=0, low=0
@@ -106,7 +112,7 @@ def get_overview(session: Session, *, range_hours: int = 24) -> DashboardOvervie
     for bucket_value, level, count in grouped:
         if not isinstance(bucket_value, datetime):
             continue
-        key = _floor(bucket_value, hourly=hourly)
+        key = _floor(bucket_value, granularity=granularity)
         entry = buckets.setdefault(
             key, DashboardTimeBucket(bucket=key, total=0, critical=0, high=0, medium=0, low=0)
         )
@@ -163,7 +169,7 @@ def get_overview(session: Session, *, range_hours: int = 24) -> DashboardOvervie
         .group_by(response_bucket, ResponseAction.execution_status)
     ).all()
     activity: dict[datetime, DashboardResponseBucket] = {}
-    cursor = _floor(start, hourly=hourly)
+    cursor = _floor(start, granularity=granularity)
     while cursor <= now:
         activity[cursor] = DashboardResponseBucket(
             bucket=cursor, succeeded=0, failed=0, simulated=0, pending=0
@@ -173,7 +179,7 @@ def get_overview(session: Session, *, range_hours: int = 24) -> DashboardOvervie
     for bucket_value, status, count in response_grouped:
         if not isinstance(bucket_value, datetime):
             continue
-        key = _floor(bucket_value, hourly=hourly)
+        key = _floor(bucket_value, granularity=granularity)
         entry = activity.setdefault(
             key,
             DashboardResponseBucket(bucket=key, succeeded=0, failed=0, simulated=0, pending=0),

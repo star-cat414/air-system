@@ -47,4 +47,4 @@ cd frontend; npm run lint; npm run typecheck; npm run build
 - Firewall helper: read-only `status` via the backend health endpoint with
   dry-run on; any live block requires both dry-run switches deliberately
   off plus helper allowlisting — see `docs/ubuntu-firewall-integration.md`.
-- Phase 9 verification evidence: `docs/phase-9-verification-report.md`.
+- Consolidated verification summary: `docs/project-summary.md`.

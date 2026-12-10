@@ -32,10 +32,10 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 20;
 
 const severityStyles: Record<WazuhSeverity, string> = {
-  critical: "border-red-400/30 bg-red-500/10 text-red-400",
-  high: "border-orange-400/30 bg-orange-500/10 text-orange-300",
-  medium: "border-yellow-400/30 bg-yellow-400/10 text-yellow-300",
-  low: "border-blue-400/30 bg-blue-500/10 text-blue-300",
+  critical: "border-red-400/30 bg-red-500/10 text-red-600",
+  high: "border-orange-400/30 bg-orange-500/10 text-orange-600",
+  medium: "border-yellow-400/30 bg-yellow-400/10 text-amber-600",
+  low: "border-blue-400/30 bg-blue-500/10 text-blue-600",
 };
 
 function single(params: SearchParams, key: string): string | undefined {
@@ -134,7 +134,7 @@ function endpoint(value: string | null, port: number | null): string {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
@@ -314,7 +314,7 @@ async function AlertsDashboard({
             </p>
           </div>
         </div>
-        <span className="shrink-0 self-start rounded-full border border-soc-line-strong bg-black/20 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-muted sm:self-center">
+        <span className="shrink-0 self-start rounded-full border border-soc-line-strong bg-soc-raised px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-muted sm:self-center">
           {ingestion?.running ? "Ingesting" : connected ? "Connected" : "Disconnected"}
         </span>
       </div>
@@ -494,7 +494,7 @@ async function AlertsDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Timestamp</th>
                   <th scope="col" className="px-4 py-3 font-medium">Severity</th>
@@ -548,7 +548,7 @@ async function AlertsDashboard({
                       {alert.protocol ?? "—"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex rounded-full border border-soc-line-strong bg-black/20 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-muted">
+                      <span className="inline-flex rounded-full border border-soc-line-strong bg-soc-raised px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-muted">
                         {alert.status}
                       </span>
                     </td>
@@ -627,7 +627,7 @@ export default async function AlertsPage({
         eyebrow="Operations"
         title="SOC alerts"
         description="Normalized alerts stored in PostgreSQL and read through FastAPI. Wazuh credentials never reach the browser."
-        badge="Phase 5 · Ingestion pipeline"
+        badge="Ingestion pipeline"
         action={<AlertIngestButton canIngest={canIngest} />}
       />
 

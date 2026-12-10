@@ -67,3 +67,16 @@ class TestEmailRead(ORMModel):
     sent: bool
     recipient: str
     attempts: int = Field(ge=0)
+
+
+class TelegramStatusRead(ORMModel):
+    enabled: bool
+    configured: bool
+    last_status: str | None = None
+    last_error_class: str | None = None
+    last_attempted_at: datetime | None = None
+
+
+class TelegramTestRead(ORMModel):
+    sent: bool
+    status: str

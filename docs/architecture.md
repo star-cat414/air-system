@@ -143,7 +143,7 @@ Phase 5 ingestion ──► Phase 7 policy evaluation (dry-run decisions, explai
 - Temporary blocks carry `expires_at`; the in-process scheduler sweeps
   expirations and unblocks only project-managed rules with verification,
   retaining records on failure for retry. See
-  `docs/automated-response-workflow.md` and `docs/phase-9-verification-report.md`.
+  `docs/automated-response-workflow.md` and `docs/project-summary.md`.
 
 ## SOC dashboard (Phase 10)
 

@@ -41,7 +41,7 @@ const RANGES = [
 ] as const;
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
@@ -215,7 +215,7 @@ async function ReportsDashboard({
               ["Expired blocks in period", overview.firewall_expired],
               ["Failed firewall operations", overview.firewall_failed],
             ].map(([label, value]) => (
-              <div key={label} className="flex items-center justify-between rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5">
+              <div key={label} className="flex items-center justify-between rounded-lg border border-soc-line/80 bg-soc-raised px-3 py-2.5">
                 <dt className="text-xs text-soc-muted">{label}</dt>
                 <dd className="font-mono text-sm font-semibold text-soc-text">{value}</dd>
               </div>
@@ -244,7 +244,7 @@ async function ReportsDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Report</th>
                   <th scope="col" className="px-4 py-3 font-medium">Format</th>
@@ -284,7 +284,7 @@ async function ReportsDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Timestamp</th>
                   <th scope="col" className="px-4 py-3 font-medium">Severity</th>
@@ -343,7 +343,7 @@ export default async function ReportsPage({
         eyebrow="Governance"
         title="SOC Reports & Security Analytics"
         description="Evidence-based reporting from PostgreSQL: trends, distributions, response and firewall activity for the selected period."
-        badge="Phase 12 · Analytics"
+        badge="Analytics"
         action={
           <div className="flex flex-wrap gap-2" aria-label="Time range">
             {RANGES.map((range) => (

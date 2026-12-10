@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
@@ -155,7 +155,7 @@ export default async function NotificationsPage({
         eyebrow="Operations"
         title="Notification Center"
         description="Your security and system notifications, generated only from real application events. Opening one navigates — it never executes a response."
-        badge="Phase 13"
+        badge="Per-user inbox"
       />
       <section className="soc-panel mb-5 p-4" aria-labelledby="notification-filters-title">
         <div className="flex items-center gap-2">

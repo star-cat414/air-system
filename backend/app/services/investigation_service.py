@@ -191,7 +191,7 @@ def get_ip_investigation(
         categories=categories,
         recent_alerts=[alert_to_summary(alert) for alert in recent_alerts],
         related_incidents=related_incidents,
-        response_actions=[to_action_read(row) for row in response_rows],
+        response_actions=[to_action_read(session, row) for row in response_rows],
         firewall_blocked=blocked is not None,
         firewall_block_expires_at=blocked.expires_at if blocked else None,
         checked_at=datetime.now(UTC),

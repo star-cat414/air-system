@@ -357,6 +357,27 @@ def test_scheduler_starts_and_stops_cleanly(monkeypatch: pytest.MonkeyPatch) -> 
         wazuh_sync_interval_seconds=30,
     )
     monkeypatch.setattr(wazuh_scheduler, "get_settings", lambda: settings)
+    # Phase 15: leader lock + tunnel probe are external; stub both and make
+    # the immediate first cycle harmless (mocked client/session/sync).
+    monkeypatch.setattr(wazuh_scheduler, "_acquire_leader", lambda settings: True)
+    monkeypatch.setattr(
+        wazuh_scheduler,
+        "probe_tunnel",
+        lambda settings=None: {
+            "checked_at": wazuh_scheduler._now(),
+            "manager_configured": True,
+            "manager_port_open": True,
+            "indexer_configured": True,
+            "indexer_port_open": True,
+        },
+    )
+    monkeypatch.setattr(wazuh_scheduler, "WazuhIndexerClient", _DummyClient)
+    monkeypatch.setattr(wazuh_scheduler, "SessionLocal", _dummy_session)
+    monkeypatch.setattr(
+        wazuh_service,
+        "sync_wazuh_alerts",
+        lambda session, **kw: SimpleNamespace(fetched=0, created=0, duplicates=0),
+    )
 
     async def run() -> None:
         task = wazuh_scheduler.start_scheduler()
@@ -398,6 +419,17 @@ def _patch_scheduler_run(
         return behavior()
 
     monkeypatch.setattr(wazuh_scheduler, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        wazuh_scheduler,
+        "probe_tunnel",
+        lambda settings=None: {
+            "checked_at": wazuh_scheduler._now(),
+            "manager_configured": True,
+            "manager_port_open": True,
+            "indexer_configured": True,
+            "indexer_port_open": True,
+        },
+    )
     monkeypatch.setattr(wazuh_scheduler, "SessionLocal", _dummy_session)
     monkeypatch.setattr(wazuh_scheduler, "WazuhIndexerClient", _DummyClient)
     monkeypatch.setattr(wazuh_service, "sync_wazuh_alerts", fake_sync)

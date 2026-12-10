@@ -6,6 +6,7 @@ import type {
   WazuhAlertSearchResponse,
   WazuhHealthResponse,
   WazuhManagerInfo,
+  WazuhSyncStatus,
 } from "@/types";
 
 const HEALTH_TIMEOUT_MS = 35_000;
@@ -32,6 +33,19 @@ export async function getWazuhHealth(): Promise<WazuhHealthResponse | null> {
       "/api/integrations/wazuh/health",
       undefined,
       HEALTH_TIMEOUT_MS,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Phase 15: scheduler + tunnel + persisted ingestion status (no secrets). */
+export async function getWazuhSyncStatus(): Promise<WazuhSyncStatus | null> {
+  try {
+    return await fetchAsCurrentUser<WazuhSyncStatus>(
+      "/api/wazuh/sync/status",
+      undefined,
+      READ_TIMEOUT_MS,
     );
   } catch {
     return null;

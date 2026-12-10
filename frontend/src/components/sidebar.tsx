@@ -41,7 +41,7 @@ export function Sidebar({ user, open, onClose, collapsed = false, onToggleCollap
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-soc-line bg-[#11182B]/95 shadow-2xl shadow-black/40 backdrop-blur-xl transition-[transform,width] duration-300 ease-out lg:translate-x-0 ${collapsed ? "lg:w-20" : "lg:w-72"} ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-soc-line bg-soc-panel/95 shadow-2xl shadow-slate-900/10 backdrop-blur-xl transition-[transform,width] duration-300 ease-out lg:translate-x-0 ${collapsed ? "lg:w-20" : "lg:w-72"} ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-label="Primary navigation"
@@ -90,7 +90,7 @@ export function Sidebar({ user, open, onClose, collapsed = false, onToggleCollap
                         className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
                           active
                             ? "bg-soc-accent/10 text-soc-text"
-                            : "text-soc-muted hover:bg-white/[0.035] hover:text-soc-text"
+                            : "text-soc-muted hover:bg-soc-raised hover:text-soc-text"
                         }`}
                       >
                         <span
@@ -130,14 +130,14 @@ export function Sidebar({ user, open, onClose, collapsed = false, onToggleCollap
             Signed in as{" "}
             <span className="font-medium text-soc-muted">{user.username}</span>
           </p>
-          <div className={`rounded-xl border border-soc-line bg-black/20 p-3.5 ${collapsed ? "lg:hidden" : ""}`}>
+          <div className={`rounded-xl border border-soc-line bg-soc-raised p-3.5 ${collapsed ? "lg:hidden" : ""}`}>
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-xs font-medium text-soc-muted">
                 <span className="status-pulse size-1.5 rounded-full bg-soc-green" aria-hidden="true" />
                 Telemetry
               </span>
-              <span className="rounded border border-soc-amber/25 bg-soc-amber/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-soc-amber">
-                Phase 10
+              <span className="rounded border border-soc-accent/25 bg-soc-accent/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-soc-accent">
+                Via FastAPI
               </span>
             </div>
             <p className="mt-2 text-[11px] leading-5 text-soc-faint">
@@ -145,7 +145,7 @@ export function Sidebar({ user, open, onClose, collapsed = false, onToggleCollap
             </p>
           </div>
           <p className={`mt-3 px-1 font-mono text-[9px] uppercase tracking-[0.16em] text-soc-faint/70 ${collapsed ? "lg:hidden" : ""}`}>
-            Control plane · Phase 10
+            Control plane
           </p>
         </div>
       </aside>

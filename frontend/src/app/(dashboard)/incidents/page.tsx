@@ -35,7 +35,7 @@ const severityStyles: Record<string, string> = {
   critical: "border-soc-red/30 bg-soc-red/10 text-soc-red",
   high: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   medium: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
-  low: "border-soc-line-strong bg-black/20 text-soc-muted",
+  low: "border-soc-line-strong bg-soc-raised text-soc-muted",
 };
 
 const statusStyles: Record<string, string> = {
@@ -43,11 +43,11 @@ const statusStyles: Record<string, string> = {
   open: "border-soc-accent/30 bg-soc-accent/10 text-soc-accent",
   investigating: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
   resolved: "border-soc-green/30 bg-soc-green/10 text-soc-green",
-  closed: "border-soc-line-strong bg-black/20 text-soc-muted",
+  closed: "border-soc-line-strong bg-soc-raised text-soc-muted",
 };
 
 const inputClass =
-  "w-full rounded-lg border border-soc-line bg-black/20 px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
+  "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
@@ -305,7 +305,7 @@ async function IncidentsDashboard({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-black/20 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
+              <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Number</th>
                   <th scope="col" className="px-4 py-3 font-medium">Title</th>
@@ -414,14 +414,14 @@ export default async function IncidentsPage({
         eyebrow="Operations"
         title="Incident management"
         description="Create, assign, investigate and resolve incidents from stored Wazuh alerts. History is preserved in the incident timeline."
-        badge="Phase 6 · Lifecycle"
+        badge="Lifecycle"
       />
       <Suspense fallback={<IncidentsSkeleton />}>
         <IncidentsDashboard params={params} canCreate={canCreate} canAssign={canAssign} />
       </Suspense>
       <p className="mt-4 text-[11px] leading-5 text-soc-faint">
-        No automated response is executed from incidents. Firewall blocking and policy
-        automation remain later phases.
+        No automated response is executed from this page. Firewall blocking and policy
+        automation run through the Response Center under backend safety gates.
       </p>
     </>
   );

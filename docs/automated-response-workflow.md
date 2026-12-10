@@ -105,4 +105,4 @@ history, while the Phase 6 lifecycle remains analyst-driven.
 | `PROTECTED_IPS` / `PROTECTED_CIDRS` | empty | Additional never-block targets (validate at startup) |
 
 See `docs/response-policy-guide.md` for policy authoring guidance and
-`docs/phase-9-verification-report.md` for the verification evidence.
+`docs/project-summary.md` for the consolidated verification summary.

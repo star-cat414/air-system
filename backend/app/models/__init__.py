@@ -10,7 +10,10 @@ from app.models.blocked_ip import BlockedIP
 from app.models.incident import Incident
 from app.models.incident_evidence import IncidentEvidence
 from app.models.incident_note import IncidentNote
+from app.models.ip_reputation import IPReputationCache
+from app.models.ip_whitelist import IPWhitelist
 from app.models.notification import Notification, NotificationPreference
+from app.models.notification_delivery import NotificationDelivery
 from app.models.policy import Policy
 from app.models.response_action import ResponseAction
 from app.models.role import Role
@@ -25,7 +28,10 @@ __all__ = [
     "Incident",
     "IncidentEvidence",
     "IncidentNote",
+    "IPReputationCache",
+    "IPWhitelist",
     "Notification",
+    "NotificationDelivery",
     "NotificationPreference",
     "Policy",
     "ResponseAction",

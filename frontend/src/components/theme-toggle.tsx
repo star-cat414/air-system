@@ -14,21 +14,21 @@ function subscribe(callback: () => void): () => void {
 
 function getSnapshot(): Theme {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "light" ? "light" : "dark";
+    return window.localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
 function getServerSnapshot(): Theme {
-  return "dark";
+  return "light";
 }
 
 export function useTheme(): { theme: Theme; setTheme: (theme: Theme) => void } {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("light", theme === "light");
+    document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
   function setTheme(next: Theme) {
@@ -37,7 +37,7 @@ export function useTheme(): { theme: Theme; setTheme: (theme: Theme) => void } {
     } catch {
       // Storage unavailable: theme applies for this session only.
     }
-    document.documentElement.classList.toggle("light", next === "light");
+    document.documentElement.classList.toggle("dark", next === "dark");
     window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
   }
 
@@ -46,16 +46,16 @@ export function useTheme(): { theme: Theme; setTheme: (theme: Theme) => void } {
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const isLight = theme === "light";
+  const isDark = theme === "dark";
   return (
     <button
       type="button"
-      onClick={() => setTheme(isLight ? "dark" : "light")}
-      aria-label={isLight ? "Switch to dark theme" : "Switch to light theme"}
-      title={isLight ? "Dark theme" : "Light theme"}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      title={isDark ? "Light theme" : "Dark theme"}
       className="flex size-9 items-center justify-center rounded-full border border-soc-line bg-soc-panel text-soc-muted transition hover:border-soc-accent/40 hover:text-soc-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent"
     >
-      {isLight ? <Moon className="size-4" aria-hidden="true" /> : <Sun className="size-4" aria-hidden="true" />}
+      {isDark ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
     </button>
   );
 }

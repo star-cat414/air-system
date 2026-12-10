@@ -31,7 +31,7 @@ class DashboardResponseBucket(ORMModel):
 
 
 class DashboardOverviewRead(ORMModel):
-    range_hours: int
+    range_hours: float
     generated_at: datetime
     alerts_total: int = Field(ge=0)
     alerts_previous_total: int = Field(ge=0)

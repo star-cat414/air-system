@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -17,7 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -49,6 +50,7 @@ class Incident(Base):
         Index("ix_incidents_source_ip", "source_ip"),
         Index("ix_incidents_first_seen", "first_seen"),
         Index("ix_incidents_assigned_user_id", "assigned_user_id"),
+        Index("ix_incidents_correlation_key", "correlation_key"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -121,6 +123,14 @@ class Incident(Base):
         Uuid(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
+    )
+    # Phase 16 automatic incident correlation metadata. Nullable so manually
+    # created and pre-Phase-16 incidents remain valid.
+    correlation_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    correlation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correlation_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    auto_created: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

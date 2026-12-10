@@ -51,7 +51,7 @@ export function NotificationPreferences({
 
   if (!prefs) {
     return (
-      <p className="rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5 text-[11px] leading-5 text-soc-faint">
+      <p className="rounded-lg border border-soc-line/80 bg-soc-raised px-3 py-2.5 text-[11px] leading-5 text-soc-faint">
         Preferences could not be loaded from the control plane. Critical alerts
         remain visible in the notification center regardless.
       </p>
@@ -89,7 +89,7 @@ export function NotificationPreferences({
   return (
     <div className="grid gap-3">
       {OPTIONS.map((option) => (
-        <label key={option.key} className="flex items-start gap-3 rounded-lg border border-soc-line/80 bg-black/15 px-3 py-2.5">
+        <label key={option.key} className="flex items-start gap-3 rounded-lg border border-soc-line/80 bg-soc-raised px-3 py-2.5">
           <input
             type="checkbox"
             checked={prefs[option.key]}
