@@ -15,7 +15,7 @@ import { getApiBaseUrl } from "@/lib/api";
 import { requirePermission } from "@/lib/auth";
 import { listStoredAlerts } from "@/services/alerts";
 import { getFirewallHealth } from "@/services/firewall";
-import { getSystemHealth } from "@/services/system";
+import { getHostMetrics, getSystemHealth } from "@/services/system";
 import { getWazuhHealth } from "@/services/wazuh";
 
 export const metadata: Metadata = {
@@ -65,6 +65,17 @@ function formatUptime(totalSeconds: number): string {
   return `${minutes}m ${seconds % 60}s`;
 }
 
+function formatBytes(value: number | null | undefined): string {
+  if (value == null) return "—";
+  if (value >= 1_073_741_824) return `${(value / 1_073_741_824).toFixed(1)} GB`;
+  if (value >= 1_048_576) return `${(value / 1_048_576).toFixed(1)} MB`;
+  return `${value} B`;
+}
+
+function formatPercent(value: number | null | undefined): string {
+  return value == null ? "—" : `${value}%`;
+}
+
 interface ServiceRow {
   name: string;
   detail: string;
@@ -74,7 +85,7 @@ interface ServiceRow {
 }
 
 async function SystemHealthDashboard() {
-  const [system, wazuh, firewall, suricataLatest, nginxLatest] = await Promise.all([
+  const [system, wazuh, firewall, suricataLatest, nginxLatest, hostMetrics] = await Promise.all([
     getSystemHealth(),
     getWazuhHealth(),
     getFirewallHealth(),
@@ -92,6 +103,7 @@ async function SystemHealthDashboard() {
       sort_by: "alert_timestamp",
       sort_order: "desc",
     }),
+    getHostMetrics(),
   ]);
 
   const databaseComponent = system?.components.database;
@@ -206,14 +218,49 @@ async function SystemHealthDashboard() {
     },
   ];
 
-  const ubuntuMetrics: Array<[string, string]> = [
-    ["CPU usage", "Unknown — not exposed by the restricted helper"],
-    ["Memory usage", "Unknown — not exposed by the restricted helper"],
-    ["Disk usage", "Unknown — not exposed by the restricted helper"],
-    ["Uptime", "Unknown — not exposed by the restricted helper"],
-    ["Network status", firewall?.reachable ? "SSH reachable" : "Unknown / unreachable"],
-    ["Last checked", formatTimestamp(firewall?.checked_at)],
-  ];
+  const hostMetricsAvailable = hostMetrics?.available === true;
+  const ubuntuMetrics: Array<[string, string]> = hostMetricsAvailable
+    ? [
+        ["CPU usage", formatPercent(hostMetrics.cpu_percent)],
+        [
+          "Memory usage",
+          `${formatPercent(hostMetrics.memory_percent)} · ${formatBytes(hostMetrics.memory_used_bytes)} / ${formatBytes(hostMetrics.memory_total_bytes)}`,
+        ],
+        [
+          "Disk usage",
+          `${formatPercent(hostMetrics.disk_percent)} · ${formatBytes(hostMetrics.disk_used_bytes)} / ${formatBytes(hostMetrics.disk_total_bytes)}`,
+        ],
+        [
+          "Uptime",
+          hostMetrics.uptime_seconds != null
+            ? formatUptime(hostMetrics.uptime_seconds)
+            : "—",
+        ],
+        [
+          "Network status",
+          `${hostMetrics.network_interface ?? "—"}${hostMetrics.network_speed_mbps != null ? ` · ${hostMetrics.network_speed_mbps} Mbps` : ""} · ↓ ${formatBytes(hostMetrics.network_rx_bytes)} ↑ ${formatBytes(hostMetrics.network_tx_bytes)}`,
+        ],
+        ["Last checked", formatTimestamp(hostMetrics.checked_at)],
+      ]
+    : [
+        ["CPU usage", "Unknown — metrics helper unavailable"],
+        ["Memory usage", "Unknown — metrics helper unavailable"],
+        ["Disk usage", "Unknown — metrics helper unavailable"],
+        ["Uptime", "Unknown — metrics helper unavailable"],
+        ["Network status", firewall?.reachable ? "SSH reachable" : "Unknown / unreachable"],
+        [
+          "Last checked",
+          formatTimestamp(hostMetrics?.checked_at ?? firewall?.checked_at),
+        ],
+      ];
+
+  const hostBars = hostMetricsAvailable
+    ? [
+        { label: "CPU", percent: hostMetrics.cpu_percent },
+        { label: "Memory", percent: hostMetrics.memory_percent },
+        { label: "Disk", percent: hostMetrics.disk_percent },
+      ].filter((bar) => bar.percent != null)
+    : [];
 
   return (
     <>
@@ -269,9 +316,41 @@ async function SystemHealthDashboard() {
                 </div>
               ))}
             </dl>
+            {hostBars.length > 0 ? (
+              <div className="mt-4 space-y-2.5" aria-label="Host utilization">
+                {hostBars.map((bar) => (
+                  <div key={bar.label}>
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-medium text-soc-muted">{bar.label}</span>
+                      <span className="font-mono text-soc-text">{bar.percent}%</span>
+                    </div>
+                    <div
+                      className="mt-1 h-1.5 overflow-hidden rounded-full bg-soc-raised"
+                      role="progressbar"
+                      aria-valuenow={bar.percent ?? 0}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${bar.label} usage`}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-500 ${
+                          (bar.percent ?? 0) >= 90
+                            ? "bg-soc-red"
+                            : (bar.percent ?? 0) >= 70
+                              ? "bg-soc-amber"
+                              : "bg-soc-green"
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(0, bar.percent ?? 0))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             <p className="mt-3 text-[11px] leading-5 text-soc-faint">
-              The restricted helper intentionally exposes only firewall status. CPU/memory/disk
-              metrics would require a separate read-only host probe — not fabricated here.
+              {hostMetricsAvailable
+                ? "Read live via the restricted ir-host-metrics helper (forced command, key-only SSH) through FastAPI — no shell access is involved."
+                : "Host metrics are collected by a separate restricted read-only helper through FastAPI. When it is unavailable this panel shows Unknown instead of fabricated values."}
             </p>
           </section>
 

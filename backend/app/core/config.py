@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     ubuntu_ssh_command_timeout: float = Field(default=15.0, ge=1.0, le=120.0)
     ubuntu_firewall_enabled: bool = False
     ubuntu_firewall_dry_run: bool = True
+    host_metrics_enabled: bool = False
+    host_metrics_ssh_username: str = "ir-metrics"
+    host_metrics_ssh_private_key_path: str = ""
 
     # Automated response engine (Phase 9). The *mode* (dry_run /
     # approval_required / auto_block) is runtime admin configuration stored
@@ -318,12 +321,34 @@ class Settings(BaseSettings):
             raise ValueError(f"{label} must point to an existing file.")
         return str(path)
 
+    @field_validator("host_metrics_ssh_private_key_path")
+    @classmethod
+    def validate_host_metrics_key_path(cls, value: str) -> str:
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        path = Path(value).expanduser()
+        if not path.is_file():
+            raise ValueError("HOST_METRICS_SSH_PRIVATE_KEY_PATH must point to an existing file.")
+        return str(path)
+
     @property
     def ubuntu_ssh_configured(self) -> bool:
         return bool(
             self.ubuntu_ssh_host
             and self.ubuntu_ssh_username.strip()
             and self.ubuntu_ssh_private_key_path
+            and self.ubuntu_ssh_known_hosts_file
+        )
+
+    @property
+    def host_metrics_configured(self) -> bool:
+        """Host/known-hosts reuse the firewall SSH settings; user+key are metrics-specific."""
+
+        return bool(
+            self.ubuntu_ssh_host
+            and self.host_metrics_ssh_username.strip()
+            and self.host_metrics_ssh_private_key_path
             and self.ubuntu_ssh_known_hosts_file
         )
 

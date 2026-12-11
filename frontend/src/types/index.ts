@@ -844,3 +844,25 @@ export interface TelegramTestResult {
   status: string;
 }
 
+export interface HostMetrics {
+  enabled: boolean;
+  configured: boolean;
+  available: boolean;
+  checked_at: string;
+  detail: string | null;
+  error_category: string | null;
+  hostname: string | null;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  memory_total_bytes: number | null;
+  memory_used_bytes: number | null;
+  disk_percent: number | null;
+  disk_total_bytes: number | null;
+  disk_used_bytes: number | null;
+  uptime_seconds: number | null;
+  network_interface: string | null;
+  network_rx_bytes: number | null;
+  network_tx_bytes: number | null;
+  network_speed_mbps: number | null;
+}
+
