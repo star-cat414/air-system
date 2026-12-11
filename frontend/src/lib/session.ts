@@ -28,11 +28,43 @@ export function isSameOrigin(request: Request): boolean {
     // cookie-authenticated logout operation.
     return true;
   }
+  let parsed: URL;
   try {
-    return new URL(origin).origin === new URL(request.url).origin;
+    parsed = new URL(origin);
   } catch {
     return false;
   }
+  if (parsed.origin === "null") {
+    return false;
+  }
+
+  // Browser Origin must exactly match one of this deployment's own hosts.
+  // request.url alone is not reliable on Vercel, where the function may see
+  // an internal deployment host while the browser visited the production
+  // (or preview) domain - a mismatch that incorrectly rejected sign-ins.
+  // Forwarded/production hosts Vercel injects are still exact matches only.
+  const candidates = new Set<string>();
+  try {
+    candidates.add(new URL(request.url).host);
+  } catch {
+    // Fall through to header/env candidates below.
+  }
+  for (const header of ["x-forwarded-host", "host"]) {
+    const value = request.headers.get(header)?.split(",")[0]?.trim();
+    if (value) {
+      candidates.add(value);
+    }
+  }
+  for (const envValue of [
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+  ]) {
+    const host = envValue?.trim().replace(/^https?:\/\//i, "").split("/")[0];
+    if (host) {
+      candidates.add(host);
+    }
+  }
+  return candidates.has(parsed.host);
 }
 
 export function applySessionCookies(
