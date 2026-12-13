@@ -1,7 +1,7 @@
 import "server-only";
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
-const REQUEST_TIMEOUT_MS = 4_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * Single source of truth for the FastAPI base URL.
