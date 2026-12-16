@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.db.init_db import ensure_single_admin
+from app.db.session import SessionLocal
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
@@ -34,10 +36,6 @@ OPENAPI_TAGS = [
     {
         "name": "auth",
         "description": "Login, current user and password management.",
-    },
-    {
-        "name": "users",
-        "description": "Administrator-only user and role management.",
     },
     {
         "name": "wazuh",
@@ -93,6 +91,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         settings.app_version,
         settings.environment,
     )
+    # Single-administrator deployment: ensure the env-configured admin exists
+    # (never deletes other accounts at startup; that is an explicit ops CLI).
+    # Skipped for *_test databases so test runs never mutate the dev database.
+    if not str(settings.database_url).rstrip("/").endswith("_test"):
+        try:
+            with SessionLocal() as session:
+                ensure_single_admin(session, settings)
+        except Exception:
+            logger.exception("Initial administrator seeding failed; continuing startup.")
     start_scheduler()
     try:
         yield

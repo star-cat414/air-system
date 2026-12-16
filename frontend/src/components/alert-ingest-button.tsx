@@ -82,7 +82,7 @@ export function AlertIngestButton({ canIngest }: AlertIngestButtonProps) {
         type="button"
         onClick={handleIngest}
         disabled={pending}
-        className="inline-flex items-center gap-2 rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent disabled:cursor-wait disabled:opacity-60"
+        className="btn btn-primary"
       >
         <RefreshCw
           className={`size-3.5 ${pending ? "animate-spin" : ""}`}

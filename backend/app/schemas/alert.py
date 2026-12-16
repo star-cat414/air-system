@@ -67,6 +67,7 @@ class StoredAlertSummary(ORMModel):
     http_method: str | None = None
     http_status_code: int | None = None
     request_path: str | None = None
+    event_type: str | None = None
     status: str
     alert_timestamp: datetime
     created_at: datetime
@@ -76,6 +77,12 @@ class StoredAlertDetail(StoredAlertSummary):
     """Full stored alert, including the preserved original Wazuh document."""
 
     raw_alert: dict[str, Any]
+
+
+class AlertStatusUpdate(InputModel):
+    """Lifecycle status change submitted from the dashboard alert detail."""
+
+    status: Literal["new", "acknowledged", "triaged", "closed", "false_positive"]
 
 
 class AlertListResponse(ORMModel):

@@ -1,3 +1,5 @@
+import { formatTimestampLong } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -41,24 +43,7 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function parsePage(value: string | undefined): number {
   const parsed = Number.parseInt(value ?? "1", 10);
@@ -70,7 +55,7 @@ const QUERY_KEYS = ["search", "is_enabled", "action_type", "policy_category", "p
 function hrefWith(params: SearchParams, overrides: Record<string, string | undefined>): string {
   const search = new URLSearchParams();
   for (const key of QUERY_KEYS) {
-    const value = single(params, key);
+    const value = singleSearchParam(params, key);
     if (value) search.set(key, value);
   }
   for (const [key, value] of Object.entries(overrides)) {
@@ -102,7 +87,7 @@ function DecisionRow({
       <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{decision.target_ip ?? "—"}</td>
       <td className="max-w-xs px-4 py-3 text-xs text-soc-muted">{decision.reason}</td>
       <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">{decision.execution_status}</td>
-      <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(decision.evaluation_timestamp)}</td>
+      <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(decision.evaluation_timestamp)}</td>
       {canManage ? (
         <td className="whitespace-nowrap px-4 py-3">
           {decision.execution_status === "pending_approval" ? (
@@ -123,13 +108,13 @@ async function PoliciesDashboard({
   params: SearchParams;
   canManage: boolean;
 }) {
-  const enabledParam = single(params, "is_enabled");
+  const enabledParam = singleSearchParam(params, "is_enabled");
   const query: PolicyQuery = {
-    search: single(params, "search"),
+    search: singleSearchParam(params, "search"),
     is_enabled: enabledParam === "true" ? true : enabledParam === "false" ? false : undefined,
-    action_type: single(params, "action_type"),
-    policy_category: single(params, "policy_category"),
-    page: parsePage(single(params, "page")),
+    action_type: singleSearchParam(params, "action_type"),
+    policy_category: singleSearchParam(params, "policy_category"),
+    page: parsePage(singleSearchParam(params, "page")),
     page_size: PAGE_SIZE,
     sort_by: "priority",
     sort_order: "desc",
@@ -161,7 +146,7 @@ async function PoliciesDashboard({
   }
 
   const hasActiveFilters = QUERY_KEYS.some(
-    (key) => key !== "page" && single(params, key),
+    (key) => key !== "page" && singleSearchParam(params, key),
   );
 
   return (
@@ -202,7 +187,7 @@ async function PoliciesDashboard({
         <form method="get" action="/policies" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="search" className={labelClass}>Search name</label>
-            <input id="search" name="search" type="text" placeholder="brute force" defaultValue={single(params, "search") ?? ""} className={inputClass} />
+            <input id="search" name="search" type="text" placeholder="brute force" defaultValue={singleSearchParam(params, "search") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="is_enabled" className={labelClass}>Enabled</label>
@@ -214,7 +199,7 @@ async function PoliciesDashboard({
           </div>
           <div>
             <label htmlFor="action_type" className={labelClass}>Action</label>
-            <select id="action_type" name="action_type" defaultValue={single(params, "action_type") ?? ""} className={inputClass}>
+            <select id="action_type" name="action_type" defaultValue={singleSearchParam(params, "action_type") ?? ""} className={inputClass}>
               <option value="">All actions</option>
               <option value="block_ip">Recommend block</option>
               <option value="unblock_ip">Recommend unblock</option>
@@ -225,7 +210,7 @@ async function PoliciesDashboard({
           </div>
           <div>
             <label htmlFor="policy_category" className={labelClass}>Category</label>
-            <input id="policy_category" name="policy_category" type="text" defaultValue={single(params, "policy_category") ?? ""} className={inputClass} />
+            <input id="policy_category" name="policy_category" type="text" defaultValue={singleSearchParam(params, "policy_category") ?? ""} className={inputClass} />
           </div>
           <div className="flex items-end gap-2">
             <button type="submit" className="rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10">
@@ -289,7 +274,7 @@ async function PoliciesDashboard({
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-[10px] text-soc-muted">v{policy.version}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(policy.last_triggered_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(policy.last_triggered_at)}</td>
                     {canManage ? (
                       <td className="whitespace-nowrap px-4 py-3">
                         <PolicyStatusButtons policy={policy} />
@@ -385,7 +370,7 @@ export default async function PoliciesPage({
       <PageHeader
         eyebrow="Governance"
         title="Response policies"
-        description="Versioned, declarative policies evaluated in priority order. Every decision is explainable and dry-run — no action is executed."
+        description="Rules that decide when to block. Every decision is explained."
         badge="Decision engine"
       />
       <Suspense fallback={<PoliciesSkeleton />}>

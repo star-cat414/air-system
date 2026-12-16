@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
@@ -47,20 +48,6 @@ const agentStatusStyles: Record<string, string> = {
   never_connected: "border-soc-line-strong bg-soc-raised text-soc-faint",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
-}
 
 function severityCounts(alerts: WazuhAlertSummary[]): Record<WazuhSeverity, number> {
   const counts: Record<WazuhSeverity, number> = {
@@ -212,7 +199,7 @@ function RecentAlerts({
               {alerts.map((alert) => (
                 <tr key={alert.alert_id} className="align-top">
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
-                    {formatTimestamp(alert.timestamp)}
+                    {formatTimestampLong(alert.timestamp)}
                   </td>
                   <td className="px-4 py-3">
                     <p className="max-w-md text-xs font-medium text-soc-text">
@@ -293,7 +280,7 @@ function AgentTable({ agents }: { agents: WazuhAgent[] }) {
                 {[agent.os_name, agent.os_version].filter(Boolean).join(" ") || "—"}
               </td>
               <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
-                {formatTimestamp(agent.last_keep_alive)}
+                {formatTimestampLong(agent.last_keep_alive)}
               </td>
             </tr>
           ))}
@@ -475,7 +462,7 @@ async function WazuhDashboard({ canSync }: { canSync: boolean }) {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-soc-faint">Last sync</dt>
                 <dd className="font-mono text-soc-muted">
-                  {formatTimestamp(health.last_sync_at)}
+                  {formatTimestampLong(health.last_sync_at)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -540,7 +527,7 @@ export default async function WazuhPage() {
       <PageHeader
         eyebrow="Operations"
         title="Wazuh monitoring"
-        description="Manager and Indexer connectivity, agent inventory and recent alerts, read through FastAPI. Wazuh credentials never reach the browser."
+        description="Wazuh manager, agents, and recent alerts."
         badge="Read-only"
         action={<WazuhSyncButton canSync={canSync} />}
       />

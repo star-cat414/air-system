@@ -84,7 +84,7 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-7">
-            <p className="soc-kicker">Analyst access</p>
+            <p className="soc-kicker">Secure sign-in</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-soc-text">
               Sign in to AIR/SOC
             </h2>

@@ -33,6 +33,8 @@ export interface StoredAlertQuery {
   status?: string;
   source_type?: string;
   category?: string;
+  search?: string;
+  rule_ids?: string;
   page?: number;
   page_size?: number;
   sort_by?: string;
@@ -62,6 +64,8 @@ export async function listStoredAlerts(
         status: params.status,
         source_type: params.source_type,
         category: params.category,
+        search: params.search,
+        rule_ids: params.rule_ids,
         page: params.page,
         page_size: params.page_size,
         sort_by: params.sort_by,

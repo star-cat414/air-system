@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -19,24 +21,7 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function toIsoParam(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -54,7 +39,7 @@ const QUERY_KEYS = ["search", "action", "resource_type", "user_id", "start_time"
 function hrefWith(params: SearchParams, overrides: Record<string, string | undefined>): string {
   const search = new URLSearchParams();
   for (const key of QUERY_KEYS) {
-    const value = single(params, key);
+    const value = singleSearchParam(params, key);
     if (value) search.set(key, value);
   }
   for (const [key, value] of Object.entries(overrides)) {
@@ -78,13 +63,13 @@ function detailsSummary(details: Record<string, unknown> | null): string {
 
 async function AuditDashboard({ params }: { params: SearchParams }) {
   const query: AuditQuery = {
-    search: single(params, "search"),
-    action: single(params, "action"),
-    resource_type: single(params, "resource_type"),
-    user_id: single(params, "user_id"),
-    start_time: toIsoParam(single(params, "start_time")),
-    end_time: toIsoParam(single(params, "end_time")),
-    page: parsePage(single(params, "page")),
+    search: singleSearchParam(params, "search"),
+    action: singleSearchParam(params, "action"),
+    resource_type: singleSearchParam(params, "resource_type"),
+    user_id: singleSearchParam(params, "user_id"),
+    start_time: toIsoParam(singleSearchParam(params, "start_time")),
+    end_time: toIsoParam(singleSearchParam(params, "end_time")),
+    page: parsePage(singleSearchParam(params, "page")),
     page_size: 20,
   };
   const result = await listAuditLogs(query);
@@ -98,7 +83,7 @@ async function AuditDashboard({ params }: { params: SearchParams }) {
     );
   }
 
-  const hasActiveFilters = QUERY_KEYS.some((key) => key !== "page" && single(params, key));
+  const hasActiveFilters = QUERY_KEYS.some((key) => key !== "page" && singleSearchParam(params, key));
 
   return (
     <>
@@ -107,15 +92,15 @@ async function AuditDashboard({ params }: { params: SearchParams }) {
         <form method="get" action="/audit-logs" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="search" className={labelClass}>Search action / resource</label>
-            <input id="search" name="search" type="text" placeholder="policy.approved" defaultValue={single(params, "search") ?? ""} className={inputClass} />
+            <input id="search" name="search" type="text" placeholder="policy.approved" defaultValue={singleSearchParam(params, "search") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="action" className={labelClass}>Action (exact)</label>
-            <input id="action" name="action" type="text" placeholder="incident.status_changed" defaultValue={single(params, "action") ?? ""} className={inputClass} />
+            <input id="action" name="action" type="text" placeholder="incident.status_changed" defaultValue={singleSearchParam(params, "action") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="resource_type" className={labelClass}>Resource type</label>
-            <select id="resource_type" name="resource_type" defaultValue={single(params, "resource_type") ?? ""} className={inputClass}>
+            <select id="resource_type" name="resource_type" defaultValue={singleSearchParam(params, "resource_type") ?? ""} className={inputClass}>
               <option value="">All resources</option>
               <option value="incident">Incident</option>
               <option value="policy">Policy</option>
@@ -130,15 +115,15 @@ async function AuditDashboard({ params }: { params: SearchParams }) {
           </div>
           <div>
             <label htmlFor="user_id" className={labelClass}>User UUID</label>
-            <input id="user_id" name="user_id" type="text" placeholder="Optional actor filter" defaultValue={single(params, "user_id") ?? ""} className={inputClass} />
+            <input id="user_id" name="user_id" type="text" placeholder="Optional actor filter" defaultValue={singleSearchParam(params, "user_id") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="start_time" className={labelClass}>From (UTC)</label>
-            <input id="start_time" name="start_time" type="datetime-local" defaultValue={single(params, "start_time") ?? ""} className={inputClass} />
+            <input id="start_time" name="start_time" type="datetime-local" defaultValue={singleSearchParam(params, "start_time") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="end_time" className={labelClass}>To (UTC)</label>
-            <input id="end_time" name="end_time" type="datetime-local" defaultValue={single(params, "end_time") ?? ""} className={inputClass} />
+            <input id="end_time" name="end_time" type="datetime-local" defaultValue={singleSearchParam(params, "end_time") ?? ""} className={inputClass} />
           </div>
           <div className="flex items-end gap-2">
             <button type="submit" className="rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10">
@@ -231,7 +216,7 @@ export default async function AuditLogsPage({
       <PageHeader
         eyebrow="Governance"
         title="Audit logs"
-        description="Immutable security history from PostgreSQL via FastAPI. Records cannot be edited or deleted from the browser."
+        description="Permanent record of every important action in the system."
         badge="Read-only"
       />
       <Suspense fallback={<TableSkeleton rows={8} />}>

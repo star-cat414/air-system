@@ -23,6 +23,7 @@ from app.integrations.wazuh.indexer import WazuhIndexerClient
 from app.models.user import User
 from app.schemas.alert import (
     AlertListResponse,
+    AlertStatusUpdate,
     IngestionRequest,
     IngestionResult,
     IngestionStatusResponse,
@@ -32,7 +33,12 @@ from app.services.alert_ingestion.ingestion_service import (
     get_ingestion_status,
     run_ingestion,
 )
-from app.services.alert_service import AlertFilters, get_alert, list_alerts
+from app.services.alert_service import (
+    AlertFilters,
+    get_alert,
+    list_alerts,
+    update_alert_status,
+)
 from app.services.audit_service import record_audit_safely, safe_client_ip
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -58,8 +64,10 @@ def list_stored_alerts(
         pattern="^(suricata|nginx|wazuh|unknown)$",
     ),
     category: str | None = Query(default=None, max_length=64),
+    search: str | None = Query(default=None, max_length=128),
+    rule_ids: str | None = Query(default=None, max_length=512),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=20, ge=1, le=1000),
     sort_by: Literal["alert_timestamp", "rule_level", "created_at"] = Query(
         default="alert_timestamp"
     ),
@@ -82,6 +90,8 @@ def list_stored_alerts(
             status=status,
             source_type=source_type,
             category=category,
+            search=search,
+            rule_ids=rule_ids,
             page=page,
             page_size=page_size,
             sort_by=sort_by,
@@ -116,6 +126,33 @@ def stored_alert_detail(
     if alert is None:
         raise NotFoundError("Alert not found.")
     return alert
+
+
+@router.patch(
+    "/{alert_id}/status",
+    response_model=StoredAlertDetail,
+    summary="Update a stored alert's lifecycle status",
+)
+def update_stored_alert_status(
+    payload: AlertStatusUpdate,
+    request: Request,
+    alert_id: str = Path(min_length=1, max_length=160),
+    session: Session = Depends(get_db),
+    user: User = Depends(require_permissions(Permission.ALERTS_UPDATE)),
+) -> StoredAlertDetail:
+    detail = update_alert_status(session, alert_id, payload.status)
+    if detail is None:
+        raise NotFoundError("Alert not found.")
+    record_audit_safely(
+        session,
+        action="alert.status_updated",
+        resource_type="alert",
+        resource_id=str(detail.id),
+        user_id=user.id,
+        ip_address=safe_client_ip(request),
+        details={"status": payload.status},
+    )
+    return detail
 
 
 @router.post(

@@ -1,3 +1,6 @@
+import { formatTimestampLong } from "@/lib/format";
+import { isoHoursAgo } from "@/lib/time-range";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -10,7 +13,10 @@ import {
   ShieldAlert,
 } from "lucide-react";
 
+import { AlertDetailActions } from "@/components/alert-detail-actions";
 import { AlertIngestButton } from "@/components/alert-ingest-button";
+import { AlertSearchInput } from "@/components/alert-search-input";
+import { RefreshButton } from "@/components/refresh-button";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeader } from "@/components/page-header";
 import { requirePermission } from "@/lib/auth";
@@ -20,8 +26,14 @@ import {
   listStoredAlerts,
   type StoredAlertQuery,
 } from "@/services/alerts";
+import {
+  ATTACK_CATEGORY_STYLES,
+  ATTACK_TYPE_OPTIONS,
+  classifyAlert,
+  ruleIdsForAttackType,
+} from "@/lib/attack-taxonomy";
 import { getWazuhHealth } from "@/services/wazuh";
-import type { StoredAlertDetail, WazuhSeverity } from "@/types";
+import type { StoredAlertDetail, StoredAlertSummary, WazuhSeverity } from "@/types";
 
 export const metadata: Metadata = {
   title: "Alerts",
@@ -29,7 +41,12 @@ export const metadata: Metadata = {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const PAGE_SIZE = 20;
+/** Records-per-page selector values; "all" maps to the API maximum (1000). */
+function parsePageSize(value: string | undefined): number {
+  if (value === "all") return 1000;
+  const parsed = Number.parseInt(value ?? "25", 10);
+  return parsed === 50 || parsed === 100 ? parsed : 25;
+}
 
 const severityStyles: Record<WazuhSeverity, string> = {
   critical: "border-red-400/30 bg-red-500/10 text-red-600",
@@ -38,28 +55,7 @@ const severityStyles: Record<WazuhSeverity, string> = {
   low: "border-blue-400/30 bg-blue-500/10 text-blue-600",
 };
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  if (typeof value === "string" && value.trim() !== "") {
-    return value.trim();
-  }
-  return undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
-}
 
 function toIsoParam(value: string | undefined): string | undefined {
   if (!value) {
@@ -100,6 +96,11 @@ const QUERY_KEYS = [
   "status",
   "source_type",
   "category",
+  "q",
+  "attack_type",
+  "size",
+  "sort_by",
+  "sort_order",
   "alert",
   "page",
 ] as const;
@@ -110,7 +111,7 @@ function hrefWith(
 ): string {
   const search = new URLSearchParams();
   for (const key of QUERY_KEYS) {
-    const value = single(params, key);
+    const value = singleSearchParam(params, key);
     if (value) {
       search.set(key, value);
     }
@@ -141,12 +142,16 @@ const labelClass =
 function AlertDetailPanel({
   detail,
   closeHref,
+  relatedHref,
 }: {
   detail: StoredAlertDetail;
   closeHref: string;
+  relatedHref?: string;
 }) {
+  const classification = classifyAlert(detail);
+  const categoryStyle = ATTACK_CATEGORY_STYLES[classification.category];
   const fields: Array<[string, string]> = [
-    ["Timestamp (UTC)", formatTimestamp(detail.alert_timestamp)],
+    ["Timestamp (UTC)", formatTimestampLong(detail.alert_timestamp)],
     ["Severity", `${detail.severity} · level ${detail.rule_level}`],
     ["Rule ID", detail.rule_id],
     ["Status", detail.status],
@@ -194,6 +199,29 @@ function AlertDetailPanel({
         </div>
         <div className="px-4 py-4">
           <p className="text-sm font-medium text-soc-text">{detail.rule_description}</p>
+          <div className="mt-3 rounded-lg border border-soc-line bg-soc-raised/60 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-semibold text-soc-text">{classification.label}</p>
+              <span
+                className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${categoryStyle.className}`}
+              >
+                {categoryStyle.label}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-soc-muted">{classification.explanation}</p>
+            <p className="mt-1.5 text-[10px] leading-4 text-soc-faint">
+              Classification is derived from detection rule {detail.rule_id}; always
+              review the evidence below before acting.
+            </p>
+            {relatedHref ? (
+              <Link
+                href={relatedHref}
+                className="mt-2 inline-block text-[11px] font-medium text-soc-accent hover:text-soc-text"
+              >
+                View all events from {detail.source_ip}
+              </Link>
+            ) : null}
+          </div>
           <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {fields.map(([label, value]) => (
             <div key={label}>
@@ -204,6 +232,12 @@ function AlertDetailPanel({
             </div>
           ))}
         </dl>
+        <AlertDetailActions
+          alertId={detail.id}
+          sourceIp={detail.source_ip}
+          status={detail.status}
+          ruleId={detail.rule_id}
+        />
         <p className="mt-5 font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
           Original Wazuh JSON
         </p>
@@ -216,32 +250,70 @@ function AlertDetailPanel({
   );
 }
 
+function AttackTypeCell({ alert, href }: { alert: StoredAlertSummary; href: string }) {
+  const classification = classifyAlert(alert);
+  const categoryStyle = ATTACK_CATEGORY_STYLES[classification.category];
+  return (
+    <>
+      <Link
+        href={href}
+        className="text-xs font-medium text-soc-text hover:text-soc-accent"
+      >
+        {classification.label}
+      </Link>
+      <span
+        className={`ml-2 inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${categoryStyle.className}`}
+      >
+        {categoryStyle.label}
+      </span>
+      <p className="mt-0.5 max-w-md text-[11px] leading-4 text-soc-muted">
+        {alert.rule_description}
+      </p>
+      <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-faint">
+        level {alert.rule_level}
+        {alert.source_type ? ` · ${alert.source_type}` : ""}
+      </p>
+    </>
+  );
+}
+
 async function AlertsDashboard({
   params,
 }: {
   params: SearchParams;
 }) {
-  const severity = single(params, "severity");
+  const severity = singleSearchParam(params, "severity");
   const range = severityRange(severity);
-  const page = parsePage(single(params, "page"));
-  const detailId = single(params, "alert");
+  const page = parsePage(singleSearchParam(params, "page"));
+  const detailId = singleSearchParam(params, "alert");
+  const searchText = singleSearchParam(params, "q");
+  const attackType = singleSearchParam(params, "attack_type");
+  const pageSize = parsePageSize(singleSearchParam(params, "size"));
+  const sortByRaw = singleSearchParam(params, "sort_by");
+  const sortBy = sortByRaw === "rule_level" ? "rule_level" : "alert_timestamp";
+  const sortOrder = singleSearchParam(params, "sort_order") === "asc" ? "asc" : "desc";
+  const sizeValue = pageSize >= 1000 ? "all" : String(pageSize);
 
+  // Default view: last 7 days (explicit From/To filters still win).
+  const defaultStart = isoHoursAgo(168);
   const query: StoredAlertQuery = {
-    start_time: toIsoParam(single(params, "start_time")),
-    end_time: toIsoParam(single(params, "end_time")),
+    start_time: toIsoParam(singleSearchParam(params, "start_time")) ?? defaultStart,
+    end_time: toIsoParam(singleSearchParam(params, "end_time")),
     rule_level_min: range ? range[0] : undefined,
     rule_level_max: range ? range[1] : undefined,
-    source_ip: single(params, "source_ip"),
-    destination_ip: single(params, "destination_ip"),
-    agent_name: single(params, "agent_name"),
-    protocol: single(params, "protocol"),
-    status: single(params, "status"),
-    source_type: single(params, "source_type"),
-    category: single(params, "category"),
+    source_ip: singleSearchParam(params, "source_ip"),
+    destination_ip: singleSearchParam(params, "destination_ip"),
+    agent_name: singleSearchParam(params, "agent_name"),
+    protocol: singleSearchParam(params, "protocol"),
+    status: singleSearchParam(params, "status"),
+    source_type: singleSearchParam(params, "source_type"),
+    category: singleSearchParam(params, "category"),
+    search: searchText,
+    rule_ids: ruleIdsForAttackType(attackType),
     page,
-    page_size: PAGE_SIZE,
-    sort_by: "alert_timestamp",
-    sort_order: "desc",
+    page_size: pageSize,
+    sort_by: sortBy,
+    sort_order: sortOrder,
   };
 
   const [alerts, ingestion, health, detail] = await Promise.all([
@@ -276,7 +348,7 @@ async function AlertsDashboard({
   const counts = alerts.severity_counts;
   const connected = health?.status === "ok";
   const hasActiveFilters = QUERY_KEYS.some(
-    (key) => key !== "page" && key !== "alert" && single(params, key),
+    (key) => key !== "page" && key !== "alert" && singleSearchParam(params, key),
   );
 
   return (
@@ -357,7 +429,7 @@ async function AlertsDashboard({
         />
         <MetricCard
           label="Last successful ingestion"
-          value={formatTimestamp(ingestion?.last_successful_sync_at)}
+          value={formatTimestampLong(ingestion?.last_successful_sync_at)}
           note={
             ingestion?.trigger
               ? `Trigger: ${ingestion.trigger}`
@@ -372,7 +444,14 @@ async function AlertsDashboard({
         <h3 id="alert-filters-title" className="text-sm font-semibold text-soc-text">
           Filter stored alerts
         </h3>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="w-full sm:max-w-sm">
+            <AlertSearchInput initialValue={searchText ?? ""} />
+          </div>
+          <RefreshButton />
+        </div>
         <form method="get" action="/alerts" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <input type="hidden" name="q" value={searchText ?? ""} />
           <div>
             <label htmlFor="severity" className={labelClass}>Severity</label>
             <select id="severity" name="severity" defaultValue={severity ?? ""} className={inputClass}>
@@ -385,7 +464,7 @@ async function AlertsDashboard({
           </div>
           <div>
             <label htmlFor="status" className={labelClass}>Status</label>
-            <select id="status" name="status" defaultValue={single(params, "status") ?? ""} className={inputClass}>
+            <select id="status" name="status" defaultValue={singleSearchParam(params, "status") ?? ""} className={inputClass}>
               <option value="">All statuses</option>
               <option value="new">New</option>
               <option value="acknowledged">Acknowledged</option>
@@ -396,7 +475,7 @@ async function AlertsDashboard({
           </div>
           <div>
             <label htmlFor="source_type" className={labelClass}>Source type</label>
-            <select id="source_type" name="source_type" defaultValue={single(params, "source_type") ?? ""} className={inputClass}>
+            <select id="source_type" name="source_type" defaultValue={singleSearchParam(params, "source_type") ?? ""} className={inputClass}>
               <option value="">All sources</option>
               <option value="suricata">Suricata</option>
               <option value="nginx">Nginx</option>
@@ -406,7 +485,7 @@ async function AlertsDashboard({
           </div>
           <div>
             <label htmlFor="category" className={labelClass}>Category</label>
-            <select id="category" name="category" defaultValue={single(params, "category") ?? ""} className={inputClass}>
+            <select id="category" name="category" defaultValue={singleSearchParam(params, "category") ?? ""} className={inputClass}>
               <option value="">All categories</option>
               <option value="suricata">Suricata</option>
               <option value="nginx">Nginx / Web</option>
@@ -417,33 +496,65 @@ async function AlertsDashboard({
             </select>
           </div>
           <div>
+            <label htmlFor="attack_type" className={labelClass}>Attack type</label>
+            <select id="attack_type" name="attack_type" defaultValue={attackType ?? ""} className={inputClass}>
+              <option value="">All attack types</option>
+              {ATTACK_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="sort_by" className={labelClass}>Sort by</label>
+            <select id="sort_by" name="sort_by" defaultValue={sortBy} className={inputClass}>
+              <option value="alert_timestamp">Timestamp</option>
+              <option value="rule_level">Severity (rule level)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="sort_order" className={labelClass}>Order</label>
+            <select id="sort_order" name="sort_order" defaultValue={sortOrder} className={inputClass}>
+              <option value="desc">Newest / highest first</option>
+              <option value="asc">Oldest / lowest first</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="size" className={labelClass}>Records per page</label>
+            <select id="size" name="size" defaultValue={sizeValue} className={inputClass}>
+              <option value="25">25 records</option>
+              <option value="50">50 records</option>
+              <option value="100">100 records</option>
+              <option value="all">All records (up to 1,000)</option>
+            </select>
+          </div>
+          <div>
             <label htmlFor="protocol" className={labelClass}>Protocol</label>
-            <input id="protocol" name="protocol" type="text" placeholder="tcp / udp / http" defaultValue={single(params, "protocol") ?? ""} className={inputClass} />
+            <input id="protocol" name="protocol" type="text" placeholder="tcp / udp / http" defaultValue={singleSearchParam(params, "protocol") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="start_time" className={labelClass}>From (UTC)</label>
-            <input id="start_time" name="start_time" type="datetime-local" defaultValue={single(params, "start_time") ?? ""} className={inputClass} />
+            <input id="start_time" name="start_time" type="datetime-local" defaultValue={singleSearchParam(params, "start_time") ?? defaultStart.slice(0, 16)} className={inputClass} />
           </div>
           <div>
             <label htmlFor="end_time" className={labelClass}>To (UTC)</label>
-            <input id="end_time" name="end_time" type="datetime-local" defaultValue={single(params, "end_time") ?? ""} className={inputClass} />
+            <input id="end_time" name="end_time" type="datetime-local" defaultValue={singleSearchParam(params, "end_time") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="source_ip" className={labelClass}>Source IP</label>
-            <input id="source_ip" name="source_ip" type="text" placeholder="203.0.113.50" defaultValue={single(params, "source_ip") ?? ""} className={inputClass} />
+            <input id="source_ip" name="source_ip" type="text" placeholder="203.0.113.50" defaultValue={singleSearchParam(params, "source_ip") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="destination_ip" className={labelClass}>Destination IP</label>
-            <input id="destination_ip" name="destination_ip" type="text" placeholder="192.168.56.10" defaultValue={single(params, "destination_ip") ?? ""} className={inputClass} />
+            <input id="destination_ip" name="destination_ip" type="text" placeholder="192.168.56.10" defaultValue={singleSearchParam(params, "destination_ip") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="agent_name" className={labelClass}>Agent</label>
-            <input id="agent_name" name="agent_name" type="text" placeholder="ubuntu-agent" defaultValue={single(params, "agent_name") ?? ""} className={inputClass} />
+            <input id="agent_name" name="agent_name" type="text" placeholder="ubuntu-agent" defaultValue={singleSearchParam(params, "agent_name") ?? ""} className={inputClass} />
           </div>
           <div className="flex items-end gap-2">
             <button
               type="submit"
-              className="rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10"
+              className="btn btn-primary"
             >
               Apply filters
             </button>
@@ -471,6 +582,11 @@ async function AlertsDashboard({
         <AlertDetailPanel
           detail={detail}
           closeHref={hrefWith(params, { alert: undefined })}
+          relatedHref={
+            detail.source_ip
+              ? `/alerts?source_ip=${encodeURIComponent(detail.source_ip)}`
+              : undefined
+          }
         />
       ) : null}
 
@@ -500,7 +616,7 @@ async function AlertsDashboard({
                   <th scope="col" className="px-4 py-3 font-medium">Severity</th>
                   <th scope="col" className="px-4 py-3 font-medium">Rule ID</th>
                   <th scope="col" className="px-4 py-3 font-medium">Description</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Source IP</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Attacker IP</th>
                   <th scope="col" className="px-4 py-3 font-medium">Destination IP</th>
                   <th scope="col" className="px-4 py-3 font-medium">Agent</th>
                   <th scope="col" className="px-4 py-3 font-medium">Protocol</th>
@@ -511,7 +627,7 @@ async function AlertsDashboard({
                 {alerts.items.map((alert) => (
                   <tr key={alert.id} className="align-top">
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
-                      {formatTimestamp(alert.alert_timestamp)}
+                      {formatTimestampLong(alert.alert_timestamp)}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -524,16 +640,10 @@ async function AlertsDashboard({
                       {alert.rule_id}
                     </td>
                     <td className="px-4 py-3">
-                      <Link
+                      <AttackTypeCell
+                        alert={alert}
                         href={hrefWith(params, { alert: alert.id })}
-                        className="max-w-md text-xs font-medium text-soc-text hover:text-soc-accent"
-                      >
-                        {alert.rule_description}
-                      </Link>
-                      <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-soc-faint">
-                        level {alert.rule_level}
-                        {alert.source_type ? ` · ${alert.source_type}` : ""}
-                      </p>
+                      />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">
                       {endpoint(alert.source_ip, alert.source_port)}
@@ -561,7 +671,9 @@ async function AlertsDashboard({
 
         <div className="flex items-center justify-between border-t border-soc-line px-4 py-3 text-xs text-soc-muted">
           <span>
-            Showing {alerts.items.length} of {alerts.total}
+            {alerts.total === 0
+              ? "No records match"
+              : `Showing ${(alerts.page - 1) * pageSize + 1}–${(alerts.page - 1) * pageSize + alerts.items.length} of ${alerts.total} records`}
           </span>
           <div className="flex gap-2">
             {alerts.page > 1 ? (
@@ -590,6 +702,12 @@ async function AlertsDashboard({
             )}
           </div>
         </div>
+        {pageSize >= 1000 && alerts.total > 1000 ? (
+          <p className="border-t border-soc-line px-4 py-2.5 text-[11px] leading-5 text-soc-faint">
+            Showing the first 1,000 of {alerts.total} matching records. Narrow the
+            filters, or export a report covering the full period from Reports.
+          </p>
+        ) : null}
       </section>
     </>
   );
@@ -626,7 +744,7 @@ export default async function AlertsPage({
       <PageHeader
         eyebrow="Operations"
         title="SOC alerts"
-        description="Normalized alerts stored in PostgreSQL and read through FastAPI. Wazuh credentials never reach the browser."
+        description="All stored security alerts. Click a row for details and actions."
         badge="Ingestion pipeline"
         action={<AlertIngestButton canIngest={canIngest} />}
       />

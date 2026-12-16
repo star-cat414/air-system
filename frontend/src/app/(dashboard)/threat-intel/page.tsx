@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -32,24 +34,7 @@ const CONFIDENCE_STYLES: Record<string, string> = {
   low: "border-blue-400/30 bg-blue-500/10 text-blue-600",
 };
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function parsePage(value: string | undefined): number {
   const parsed = Number.parseInt(value ?? "1", 10);
@@ -64,12 +49,12 @@ async function ThreatDashboard({
   user: CurrentUser;
 }) {
   const canUpdate = user.permissions.includes("incidents:update");
-  const page = parsePage(single(params, "page"));
+  const page = parsePage(singleSearchParam(params, "page"));
   const [result, totalCount, highCount, ipCount] = await Promise.all([
     listThreatIndicators({
-      kind: single(params, "kind"),
-      confidence: single(params, "confidence"),
-      search: single(params, "search"),
+      kind: singleSearchParam(params, "kind"),
+      confidence: singleSearchParam(params, "confidence"),
+      search: singleSearchParam(params, "search"),
       page,
       page_size: 20,
     }),
@@ -87,7 +72,7 @@ async function ThreatDashboard({
     );
   }
 
-  const hasActiveFilters = Boolean(single(params, "kind") || single(params, "confidence") || single(params, "search"));
+  const hasActiveFilters = Boolean(singleSearchParam(params, "kind") || singleSearchParam(params, "confidence") || singleSearchParam(params, "search"));
 
   return (
     <>
@@ -119,11 +104,11 @@ async function ThreatDashboard({
         <form method="get" action="/threat-intel" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="search" className={labelClass}>Search value</label>
-            <input id="search" name="search" type="text" placeholder="203.0.113." defaultValue={single(params, "search") ?? ""} className={inputClass} />
+            <input id="search" name="search" type="text" placeholder="203.0.113." defaultValue={singleSearchParam(params, "search") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="kind" className={labelClass}>Kind</label>
-            <select id="kind" name="kind" defaultValue={single(params, "kind") ?? ""} className={inputClass}>
+            <select id="kind" name="kind" defaultValue={singleSearchParam(params, "kind") ?? ""} className={inputClass}>
               <option value="">All kinds</option>
               <option value="ip">IP</option>
               <option value="domain">Domain</option>
@@ -133,7 +118,7 @@ async function ThreatDashboard({
           </div>
           <div>
             <label htmlFor="confidence" className={labelClass}>Confidence</label>
-            <select id="confidence" name="confidence" defaultValue={single(params, "confidence") ?? ""} className={inputClass}>
+            <select id="confidence" name="confidence" defaultValue={singleSearchParam(params, "confidence") ?? ""} className={inputClass}>
               <option value="">Any confidence</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -213,12 +198,12 @@ async function ThreatDashboard({
           <span>Showing {result.items.length} of {result.total}</span>
           <div className="flex gap-2">
             {result.page > 1 ? (
-              <Link href={`/threat-intel?${new URLSearchParams({ kind: single(params, "kind") ?? "", confidence: single(params, "confidence") ?? "", search: single(params, "search") ?? "", page: String(result.page - 1) }).toString()}`} className="rounded-lg border border-soc-line px-3 py-1.5 hover:text-soc-text">Previous</Link>
+              <Link href={`/threat-intel?${new URLSearchParams({ kind: singleSearchParam(params, "kind") ?? "", confidence: singleSearchParam(params, "confidence") ?? "", search: singleSearchParam(params, "search") ?? "", page: String(result.page - 1) }).toString()}`} className="rounded-lg border border-soc-line px-3 py-1.5 hover:text-soc-text">Previous</Link>
             ) : (
               <span className="rounded-lg border border-soc-line/50 px-3 py-1.5 opacity-50">Previous</span>
             )}
             {result.page < result.pages ? (
-              <Link href={`/threat-intel?${new URLSearchParams({ kind: single(params, "kind") ?? "", confidence: single(params, "confidence") ?? "", search: single(params, "search") ?? "", page: String(result.page + 1) }).toString()}`} className="rounded-lg border border-soc-line px-3 py-1.5 hover:text-soc-text">Next</Link>
+              <Link href={`/threat-intel?${new URLSearchParams({ kind: singleSearchParam(params, "kind") ?? "", confidence: singleSearchParam(params, "confidence") ?? "", search: singleSearchParam(params, "search") ?? "", page: String(result.page + 1) }).toString()}`} className="rounded-lg border border-soc-line px-3 py-1.5 hover:text-soc-text">Next</Link>
             ) : (
               <span className="rounded-lg border border-soc-line/50 px-3 py-1.5 opacity-50">Next</span>
             )}
@@ -241,7 +226,7 @@ export default async function ThreatIntelPage({
       <PageHeader
         eyebrow="Operations"
         title="Threat intelligence"
-        description="Locally observed and manually entered indicators. No external provider is contacted and no lab data leaves this system."
+        description="Known malicious IPs and indicators from your own traffic."
         badge="Local intel"
       />
       <Suspense fallback={<TableSkeleton rows={6} />}>

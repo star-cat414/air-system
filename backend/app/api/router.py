@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    ai_intelligence,
     alerts,
     auth,
     dashboard,
@@ -10,12 +11,12 @@ from app.api.routes import (
     incidents,
     integrations,
     investigation,
+    network,
     notifications,
     policies,
     reports,
     response,
     system,
-    users,
     wazuh_sync,
     whitelist,
 )
@@ -23,7 +24,6 @@ from app.api.routes import (
 api_router = APIRouter()
 api_router.include_router(system.router)
 api_router.include_router(auth.router)
-api_router.include_router(users.router)
 api_router.include_router(integrations.router)
 api_router.include_router(alerts.router)
 api_router.include_router(incidents.router)
@@ -36,3 +36,6 @@ api_router.include_router(reports.router)
 api_router.include_router(notifications.router)
 api_router.include_router(wazuh_sync.router)
 api_router.include_router(whitelist.router)
+api_router.include_router(network.router)
+api_router.include_router(ai_intelligence.ai_router)
+api_router.include_router(ai_intelligence.rules_router)

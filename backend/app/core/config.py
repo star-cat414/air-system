@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     csrf_cookie_name: str = "air_csrf_token"
     auth_cookie_secure: bool = False
     auth_cookie_samesite: Literal["lax", "strict"] = "lax"
+    # Single-administrator deployment: when username+password are set, startup
+    # ensures exactly this administrator exists (Argon2id hash in DB, never
+    # plaintext). Empty values leave account provisioning to the CLI.
+    initial_admin_username: str = ""
+    initial_admin_email: str = ""
+    initial_admin_password: SecretStr = SecretStr("")
 
     # Wazuh integration (Phase 4). Empty URLs mean the integration is not
     # configured; the control plane and Phase 1-3 features keep working.
@@ -103,12 +109,30 @@ class Settings(BaseSettings):
     ubuntu_ssh_host: str = ""
     ubuntu_ssh_port: int = Field(default=22, ge=1, le=65535)
     ubuntu_ssh_username: str = "ir-firewall"
+    # Password auth is used only when set (preferred over key when present);
+    # otherwise private-key auth via ubuntu_ssh_private_key_path is used.
+    ubuntu_ssh_password: SecretStr = SecretStr("")
     ubuntu_ssh_private_key_path: str = ""
     ubuntu_ssh_known_hosts_file: str = ""
     ubuntu_ssh_connect_timeout: float = Field(default=10.0, ge=1.0, le=60.0)
     ubuntu_ssh_command_timeout: float = Field(default=15.0, ge=1.0, le=120.0)
     ubuntu_firewall_enabled: bool = False
     ubuntu_firewall_dry_run: bool = True
+    # AI attack intelligence (Phase 17). Optional LLM enrichment of generated
+    # recommendations; deterministic template generators always work without
+    # a provider. Credentials stay backend-only and are never sent upstream
+    # with infrastructure secrets (only sanitized aggregates).
+    ai_enabled: bool = False
+    ai_api_key: SecretStr = SecretStr("")
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_model: str = ""
+    ai_timeout_seconds: float = Field(default=20.0, ge=1.0, le=60.0)
+    ai_discovery_min_events: int = Field(default=5, ge=2, le=1000)
+    # Network monitoring (Phase 18): Kali host resolution for availability
+    # checks. KALI_HOST wins when set; otherwise the IPv4 for KALI_MAC is
+    # read passively from the Windows ARP cache. Empty = unknown.
+    kali_host: str = ""
+    kali_mac: str = ""
     host_metrics_enabled: bool = False
     host_metrics_ssh_username: str = "ir-metrics"
     host_metrics_ssh_private_key_path: str = ""
@@ -337,7 +361,10 @@ class Settings(BaseSettings):
         return bool(
             self.ubuntu_ssh_host
             and self.ubuntu_ssh_username.strip()
-            and self.ubuntu_ssh_private_key_path
+            and (
+                self.ubuntu_ssh_private_key_path
+                or self.ubuntu_ssh_password.get_secret_value()
+            )
             and self.ubuntu_ssh_known_hosts_file
         )
 

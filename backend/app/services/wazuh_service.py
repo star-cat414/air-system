@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,7 +29,10 @@ from app.integrations.wazuh.indexer import (
     default_window,
     normalize_time_window,
 )
-from app.integrations.wazuh.manager import WazuhManagerClient
+from app.integrations.wazuh.manager import (
+    WazuhManagerClient,
+    get_shared_manager_client,
+)
 from app.integrations.wazuh.normalization import (
     InvalidWazuhAlert,
     NormalizedAlert,
@@ -78,8 +82,7 @@ def _manager_status(settings: Settings) -> WazuhConnectionStatus:
 
     started = time.perf_counter()
     try:
-        with WazuhManagerClient.from_settings(settings) as client:
-            info = client.get_info()
+        info = get_shared_manager_client(settings).get_info()
     except WazuhError as exc:
         return WazuhConnectionStatus(
             configured=True,
@@ -130,8 +133,13 @@ def _indexer_status(settings: Settings) -> WazuhConnectionStatus:
 
 def build_health(settings: Settings | None = None) -> WazuhHealthResponse:
     settings = settings or get_settings()
-    manager = _manager_status(settings)
-    indexer = _indexer_status(settings)
+    # Probe Manager and Indexer concurrently: both are independent network
+    # calls, and sequential probing sums their latencies on every status page.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        manager_future = pool.submit(_manager_status, settings)
+        indexer_future = pool.submit(_indexer_status, settings)
+        manager = manager_future.result()
+        indexer = indexer_future.result()
     last_sync_at, last_sync_status = get_sync_state()
 
     if not settings.wazuh_manager_configured and not settings.wazuh_indexer_configured:

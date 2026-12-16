@@ -108,7 +108,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-soc-accent bg-soc-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-soc-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-soc-accent disabled:cursor-wait disabled:opacity-60"
+        className="btn btn-primary w-full text-sm"
       >
         {pending ? "Verifying credentials…" : "Sign in"}
         <ArrowRight className="size-4" aria-hidden="true" />

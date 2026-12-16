@@ -7,7 +7,7 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/lib/auth-constants";
 
-const SESSION_MAX_AGE_FALLBACK = 15 * 60;
+const SESSION_MAX_AGE_FALLBACK = 480 * 60;
 
 export function shouldUseSecureCookies(): boolean {
   return (

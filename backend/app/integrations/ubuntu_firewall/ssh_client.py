@@ -1,8 +1,9 @@
 """Restricted SSH client for the Ubuntu firewall helper.
 
 Security invariants:
-- private-key authentication only (`allow_agent=False`,
-  `look_for_keys=False`, no password ever);
+- authentication uses the configured private key or the password from
+  protected backend environment variables (never hardcoded);
+  `allow_agent=False` and `look_for_keys=False` always;
 - host keys verified against the configured known_hosts file with a reject
   policy — there is intentionally no way to disable verification;
 - the only remote command is the fixed constant below; caller data travels
@@ -33,16 +34,18 @@ class UbuntuSSHClient:
         host: str,
         port: int,
         username: str,
-        private_key_path: str,
+        private_key_path: str | None,
         known_hosts_file: str,
         connect_timeout: float = 10.0,
         command_timeout: float = 15.0,
+        password: str | None = None,
         client_factory: Callable[[], Any] | None = None,
     ) -> None:
         self._host = host
         self._port = port
         self._username = username
         self._private_key_path = private_key_path
+        self._password = password
         self._known_hosts_file = known_hosts_file
         self._connect_timeout = connect_timeout
         self._command_timeout = command_timeout
@@ -61,17 +64,19 @@ class UbuntuSSHClient:
         try:
             client.load_host_keys(self._known_hosts_file)
             client.set_missing_host_key_policy(paramiko.RejectPolicy())
-            client.connect(
-                hostname=self._host,
-                port=self._port,
-                username=self._username,
-                key_filename=self._private_key_path,
-                allow_agent=False,
-                look_for_keys=False,
-                timeout=self._connect_timeout,
-                banner_timeout=self._connect_timeout,
-                auth_timeout=self._connect_timeout,
-            )
+            connect_kwargs: dict[str, Any] = {
+                "hostname": self._host,
+                "port": self._port,
+                "username": self._username,
+                "password": self._password,
+                "key_filename": None if self._password else self._private_key_path,
+                "allow_agent": False,
+                "look_for_keys": False,
+                "timeout": self._connect_timeout,
+                "banner_timeout": self._connect_timeout,
+                "auth_timeout": self._connect_timeout,
+            }
+            client.connect(**connect_kwargs)
         except paramiko.BadHostKeyException:
             raise FirewallError(
                 "SSH host key verification failed for the Ubuntu firewall host.",
@@ -157,13 +162,16 @@ class UbuntuSSHClient:
         *,
         client_factory: Callable[[], Any] | None = None,
     ) -> "UbuntuSSHClient":
+        password = settings.ubuntu_ssh_password.get_secret_value() or None
+        key_path = settings.ubuntu_ssh_private_key_path
         return cls(
             host=settings.ubuntu_ssh_host,
             port=settings.ubuntu_ssh_port,
             username=settings.ubuntu_ssh_username,
-            private_key_path=str(Path(settings.ubuntu_ssh_private_key_path)),
+            private_key_path=str(Path(key_path)) if key_path else None,
             known_hosts_file=str(Path(settings.ubuntu_ssh_known_hosts_file)),
             connect_timeout=settings.ubuntu_ssh_connect_timeout,
             command_timeout=settings.ubuntu_ssh_command_timeout,
+            password=password,
             client_factory=client_factory,
         )

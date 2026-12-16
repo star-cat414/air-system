@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -24,24 +26,7 @@ const GROUPS = [
   { key: "rejected", label: "Rejected", status: "rejected" },
 ] as const;
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
 function parsePage(value: string | undefined): number {
   const parsed = Number.parseInt(value ?? "1", 10);
@@ -49,9 +34,9 @@ function parsePage(value: string | undefined): number {
 }
 
 async function HistoryDashboard({ params }: { params: SearchParams }) {
-  const groupKey = single(params, "group") ?? "all";
+  const groupKey = singleSearchParam(params, "group") ?? "all";
   const group = GROUPS.find((entry) => entry.key === groupKey) ?? GROUPS[0];
-  const page = parsePage(single(params, "page"));
+  const page = parsePage(singleSearchParam(params, "page"));
   const result = await listResponseActions({
     execution_status: group.status,
     page,
@@ -223,7 +208,7 @@ export default async function ResponseHistoryPage({
       <PageHeader
         eyebrow="Operations"
         title="Response history"
-        description="Every policy decision and firewall execution, simulated or real, with its approver and result."
+        description="History of every block, approval, and response."
         badge="Audit trail"
       />
       <Suspense fallback={<TableSkeleton rows={8} />}>

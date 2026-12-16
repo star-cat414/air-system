@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -24,18 +25,12 @@ export const metadata: Metadata = {
 
 type Tone = "green" | "amber" | "red" | "slate";
 
-const pillStyles: Record<Tone, string> = {
-  green: "border-soc-green/30 bg-soc-green/10 text-soc-green",
-  amber: "border-soc-amber/30 bg-soc-amber/10 text-soc-amber",
-  red: "border-soc-red/30 bg-soc-red/10 text-soc-red",
-  slate: "border-soc-line bg-soc-raised text-soc-muted",
-};
-
-const tileStyles: Record<string, string> = {
-  blue: "border-soc-accent/20 bg-soc-accent/10 text-soc-accent",
-  violet: "border-soc-violet/20 bg-soc-violet/10 text-soc-violet",
-  amber: "border-soc-amber/20 bg-soc-amber/10 text-soc-amber",
-  red: "border-soc-red/20 bg-soc-red/10 text-soc-red",
+/** Solid filled background per tool (see globals.css .card-fill-*). */
+const fillStyles: Record<string, string> = {
+  blue: "card-fill-blue",
+  violet: "card-fill-violet",
+  amber: "card-fill-amber",
+  red: "card-fill-red",
 };
 
 interface ToolCardData {
@@ -49,30 +44,17 @@ interface ToolCardData {
   rows: Array<[string, string]>;
 }
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function ToolsDashboard() {
-  const start24h = isoHoursAgo(24);
+  const start7d = isoHoursAgo(168);
   const [wazuhHealth, agents, firewallHealth, firewallStatus, suricataDay, nginxDay, suricataLatest, nginxLatest] =
     await Promise.all([
       getWazuhHealth(),
       listWazuhAgents(100),
       getFirewallHealth(),
       getFirewallStatus(),
-      listStoredAlerts({ source_type: "suricata", start_time: start24h, page: 1, page_size: 1 }),
-      listStoredAlerts({ source_type: "nginx", start_time: start24h, page: 1, page_size: 1 }),
+      listStoredAlerts({ source_type: "suricata", start_time: start7d, page: 1, page_size: 1 }),
+      listStoredAlerts({ source_type: "nginx", start_time: start7d, page: 1, page_size: 1 }),
       listStoredAlerts({ source_type: "suricata", page: 1, page_size: 1, sort_by: "alert_timestamp", sort_order: "desc" }),
       listStoredAlerts({ source_type: "nginx", page: 1, page_size: 1, sort_by: "alert_timestamp", sort_order: "desc" }),
     ]);
@@ -132,7 +114,7 @@ async function ToolsDashboard() {
     detail:
       "No direct Suricata probe exists in this architecture — status is derived honestly from stored Wazuh telemetry (eve.json via the agent).",
     rows: [
-      ["Events (24h)", suricataDay ? String(suricataDay.total) : "—"],
+      ["Events (7d)", suricataDay ? String(suricataDay.total) : "—"],
       ["Events detected (stored)", suricataLatest ? String(suricataLatest.total) : "—"],
       ["Last event received", formatTimestamp(suricataLatestItem?.alert_timestamp)],
     ],
@@ -148,7 +130,7 @@ async function ToolsDashboard() {
     detail:
       "No direct Nginx probe exists in this architecture — access/error log status is derived from stored Wazuh alerts classified as nginx.",
     rows: [
-      ["Web events (24h)", nginxDay ? String(nginxDay.total) : "—"],
+      ["Web events (7d)", nginxDay ? String(nginxDay.total) : "—"],
       ["Events detected (stored)", nginxLatest ? String(nginxLatest.total) : "—"],
       ["Last event received", formatTimestamp(nginxLatestItem?.alert_timestamp)],
     ],
@@ -192,37 +174,33 @@ async function ToolsDashboard() {
         {cards.map((card) => {
           const Icon = card.icon;
           return (
-            <article key={card.name} className="soc-panel soc-card-hover p-5">
+            <article key={card.name} className={`soc-panel soc-card-hover p-5 text-white ${fillStyles[card.tile] ?? "card-fill-blue"}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span
-                    className={`flex size-11 items-center justify-center rounded-xl border ${tileStyles[card.tile]}`}
-                  >
+                  <span className="flex size-11 items-center justify-center rounded-xl border border-white/25 bg-white/20 text-white">
                     <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-semibold text-soc-text">{card.name}</h3>
-                    <p className="mt-0.5 text-[11px] text-soc-faint">{card.detail}</p>
+                    <h3 className="text-sm font-semibold text-white">{card.name}</h3>
+                    <p className="mt-0.5 text-[11px] text-white/80">{card.detail}</p>
                   </div>
                 </div>
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${pillStyles[card.tone]}`}
-                >
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/20 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-white">
                   <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
                   {card.status}
                 </span>
               </div>
               <dl className="mt-4 grid gap-2 sm:grid-cols-2">
                 {card.rows.map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-soc-line/80 bg-soc-raised/60 px-3 py-2">
-                    <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">{label}</dt>
-                    <dd className="mt-0.5 truncate text-xs font-medium text-soc-text" title={value}>{value}</dd>
+                  <div key={label} className="rounded-lg border border-white/20 bg-white/10 px-3 py-2">
+                    <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-white/70">{label}</dt>
+                    <dd className="mt-0.5 truncate text-xs font-medium text-white" title={value}>{value}</dd>
                   </div>
                 ))}
               </dl>
               <Link
                 href={card.href}
-                className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-soc-accent transition hover:text-soc-text"
+                className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-white transition hover:text-white/75"
               >
                 View details <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
@@ -248,7 +226,7 @@ export default async function ToolsPage() {
       <PageHeader
         eyebrow="Integrations"
         title="Security Tools"
-        description="Live connection and health status for Wazuh, Suricata, Nginx and UFW — probed by the FastAPI backend at request time."
+        description="Security tools status — Wazuh, Suricata, Nginx, Firewall."
         badge="Backend-probed"
       />
       <Suspense fallback={<TableSkeleton rows={4} />}>

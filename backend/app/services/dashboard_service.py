@@ -33,7 +33,7 @@ from app.schemas.dashboard import (
     DashboardTimeBucket,
 )
 
-ALLOWED_RANGES = (0.25, 1, 24, 168, 720)
+ALLOWED_RANGES = (0.25, 1, 24, 168, 720, 8760)
 _PENDING_STATUSES = ("pending", "pending_approval", "approved", "executing", "unblock_pending")
 
 
@@ -66,7 +66,7 @@ def _classify_category(source_type: str | None, category: str | None, decoder: s
 
 def get_overview(session: Session, *, range_hours: float = 24) -> DashboardOverviewRead:
     if range_hours not in ALLOWED_RANGES:
-        raise BusinessRuleError("range_hours must be one of 0.25, 1, 24, 168, or 720.")
+        raise BusinessRuleError("range_hours must be one of 0.25, 1, 24, 168, 720, or 8760.")
     now = datetime.now(UTC)
     start = now - timedelta(hours=range_hours)
     previous_start = start - timedelta(hours=range_hours)

@@ -26,6 +26,25 @@ from app.integrations.wazuh.http import WazuhHttpClient
 _AGENT_ID_PATTERN = re.compile(r"^\d{3,10}$")
 _TOKEN_TTL_SECONDS = 600
 
+_SHARED_MANAGER_CLIENT: WazuhManagerClient | None = None
+_SHARED_MANAGER_LOCK = threading.Lock()
+
+
+def get_shared_manager_client(
+    settings: Settings | None = None,
+) -> WazuhManagerClient:
+    """Process-wide Manager client.
+
+    Reusing one client keeps the Bearer token (cached in-client) and the
+    httpx connection pool warm, instead of paying a fresh authenticate
+    round-trip and TCP/TLS setup on every probe or request.
+    """
+    global _SHARED_MANAGER_CLIENT
+    with _SHARED_MANAGER_LOCK:
+        if _SHARED_MANAGER_CLIENT is None:
+            _SHARED_MANAGER_CLIENT = WazuhManagerClient.from_settings(settings)
+        return _SHARED_MANAGER_CLIENT
+
 
 def validate_agent_id(agent_id: str) -> str:
     value = agent_id.strip()

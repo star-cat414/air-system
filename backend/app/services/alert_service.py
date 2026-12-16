@@ -8,6 +8,7 @@ PostgreSQL only; live Wazuh search stays in the Phase 4 integration service.
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -31,6 +32,28 @@ ALLOWED_SORTS = ("alert_timestamp", "rule_level", "created_at")
 
 _SEVERITIES = ("critical", "high", "medium", "low")
 
+_RULE_ID_PATTERN = re.compile(r"^\d{1,10}$")
+_MAX_RULE_IDS = 50
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_rule_ids(raw: str) -> list[str]:
+    ids: list[str] = []
+    for part in raw.split(","):
+        candidate = part.strip()
+        if not candidate:
+            continue
+        if not _RULE_ID_PATTERN.fullmatch(candidate):
+            raise BusinessRuleError("The 'rule_ids' filter must be a comma-separated list of numeric rule IDs.")
+        if candidate not in ids:
+            ids.append(candidate)
+    if len(ids) > _MAX_RULE_IDS:
+        raise BusinessRuleError(f"The 'rule_ids' filter accepts at most {_MAX_RULE_IDS} rule IDs.")
+    return ids
+
 
 @dataclass(frozen=True)
 class AlertFilters:
@@ -46,6 +69,8 @@ class AlertFilters:
     status: str | None = None
     source_type: str | None = None
     category: str | None = None
+    search: str | None = None
+    rule_ids: str | None = None
     page: int = 1
     page_size: int = 20
     sort_by: str = "alert_timestamp"
@@ -109,6 +134,22 @@ def _conditions(
         conditions.append(Alert.agent_name == filters.agent_name.strip())
     if filters.rule_id:
         conditions.append(Alert.rule_id == filters.rule_id.strip())
+    if filters.rule_ids:
+        ids = _parse_rule_ids(filters.rule_ids)
+        if ids:
+            conditions.append(Alert.rule_id.in_(ids))
+    if filters.search:
+        pattern = "%" + _escape_like(filters.search.strip()) + "%"
+        conditions.append(
+            or_(
+                Alert.rule_description.ilike(pattern, escape="\\"),
+                Alert.request_path.ilike(pattern, escape="\\"),
+                Alert.decoder_name.ilike(pattern, escape="\\"),
+                Alert.agent_name.ilike(pattern, escape="\\"),
+                Alert.source_ip.cast(String).ilike(pattern, escape="\\"),
+                Alert.destination_ip.cast(String).ilike(pattern, escape="\\"),
+            )
+        )
     if protocol is not None:
         conditions.append(func.lower(Alert.protocol) == protocol)
     if filters.status:
@@ -176,10 +217,17 @@ def _summary(alert: Alert) -> StoredAlertSummary:
         http_method=alert.http_method,
         http_status_code=alert.http_status_code,
         request_path=alert.request_path,
+        event_type=_event_type(alert),
         status=alert.status,
         alert_timestamp=alert.alert_timestamp,
         created_at=alert.created_at,
     )
+
+
+def _event_type(alert: Alert) -> str | None:
+    raw = alert.raw_alert if isinstance(alert.raw_alert, dict) else {}
+    value = raw.get("event_type")
+    return str(value)[:32] if isinstance(value, str) and value else None
 
 
 def alert_to_summary(alert: Alert) -> StoredAlertSummary:
@@ -245,3 +293,25 @@ def get_alert(session: Session, alert_id: str) -> StoredAlertDetail | None:
         return None
     summary = _summary(alert)
     return StoredAlertDetail(**summary.model_dump(), raw_alert=alert.raw_alert or {})
+
+
+def update_alert_status(
+    session: Session, alert_id: str, status: str
+) -> StoredAlertDetail | None:
+    """Set an alert's lifecycle status. Returns the refreshed detail or None."""
+    if status not in ALLOWED_STATUSES:
+        raise BusinessRuleError("The alert status is not a recognized lifecycle state.")
+    alert: Alert | None = None
+    try:
+        parsed = uuid.UUID(alert_id)
+    except (ValueError, AttributeError, TypeError):
+        parsed = None
+    if parsed is not None:
+        alert = session.get(Alert, parsed)
+    if alert is None:
+        alert = session.scalar(select(Alert).where(Alert.wazuh_alert_id == alert_id))
+    if alert is None:
+        return None
+    alert.status = status
+    session.commit()
+    return get_alert(session, str(alert.id))

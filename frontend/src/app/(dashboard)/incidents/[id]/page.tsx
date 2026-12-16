@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -43,20 +44,6 @@ const statusStyles: Record<string, string> = {
   false_positive: "border-slate-400/30 bg-slate-400/10 text-slate-600",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
-}
 
 function actionLabel(action: string): string {
   return action
@@ -135,12 +122,12 @@ async function IncidentDetailDashboard({
         ? `${incident.assigned_user.username} (${incident.assigned_user.roles.join(", ")})`
         : "Unassigned",
     ],
-    ["First seen (UTC)", formatTimestamp(incident.first_seen)],
-    ["Last seen (UTC)", formatTimestamp(incident.last_seen)],
-    ["Resolved at (UTC)", formatTimestamp(incident.resolved_at)],
-    ["Closed at (UTC)", formatTimestamp(incident.closed_at)],
-    ["Created (UTC)", formatTimestamp(incident.created_at)],
-    ["Updated (UTC)", formatTimestamp(incident.updated_at)],
+    ["First seen (UTC)", formatTimestampLong(incident.first_seen)],
+    ["Last seen (UTC)", formatTimestampLong(incident.last_seen)],
+    ["Resolved at (UTC)", formatTimestampLong(incident.resolved_at)],
+    ["Closed at (UTC)", formatTimestampLong(incident.closed_at)],
+    ["Created (UTC)", formatTimestampLong(incident.created_at)],
+    ["Updated (UTC)", formatTimestampLong(incident.updated_at)],
     ["Associated alerts", String(incident.alert_count)],
     ["Investigation progress", `${incident.progress_pct}%`],
   ];
@@ -247,7 +234,7 @@ async function IncidentDetailDashboard({
               <tbody className="divide-y divide-soc-line/70">
                 {incident.alerts.map((alert) => (
                   <tr key={alert.id} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(alert.alert_timestamp)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(alert.alert_timestamp)}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${severityStyles[alert.severity]}`}>
                         {alert.severity}
@@ -303,7 +290,7 @@ async function IncidentDetailDashboard({
                   <span className="block break-all font-mono text-[11px] text-soc-text">{item.reference}</span>
                   {item.description ? <span className="mt-0.5 block text-xs text-soc-muted">{item.description}</span> : null}
                   <span className="mt-0.5 block font-mono text-[9px] text-soc-faint">
-                    {item.created_by_username ?? "Unknown user"} ? {formatTimestamp(item.created_at)}
+                    {item.created_by_username ?? "Unknown user"} ? {formatTimestampLong(item.created_at)}
                   </span>
                 </span>
                 {canUpdate ? <EvidenceDeleteButton incidentId={incident.id} evidenceId={item.id} /> : null}
@@ -351,8 +338,8 @@ async function IncidentDetailDashboard({
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-muted">{action.target_ip ?? "-"}</td>
                     <td className="px-4 py-3"><StatusBadge status={action.execution_status} /></td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.executed_at)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.expires_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(action.executed_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(action.expires_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -381,7 +368,7 @@ async function IncidentDetailDashboard({
                   <p className="flex flex-wrap gap-x-2 text-[10px] text-soc-faint">
                     <span className="font-medium text-soc-text">{note.author_username ?? "Unknown user"}</span>
                     <span className="rounded-full border border-soc-line bg-soc-raised px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-soc-accent">{note.kind}</span>
-                    <span>{formatTimestamp(note.created_at)}</span>
+                    <span>{formatTimestampLong(note.created_at)}</span>
                     {canUpdate && (note.author_user_id === user.id || user.roles.some((role) => role.name === "administrator")) ? (
                       <span className="ml-auto">
                         <EditNoteButton incidentId={incident.id} noteId={note.id} currentContent={note.content} />
@@ -419,7 +406,7 @@ async function IncidentDetailDashboard({
                   <span className="absolute left-0 top-1.5 size-1.5 rounded-full bg-soc-accent" aria-hidden="true" />
                   <p className="text-xs font-medium text-soc-text">{actionLabel(event.action)}</p>
                   <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-faint">
-                    {formatTimestamp(event.created_at)} · {event.actor_username ?? "System"}
+                    {formatTimestampLong(event.created_at)} · {event.actor_username ?? "System"}
                   </p>
                   {detailSummary(event) ? (
                     <p className="mt-1 break-words font-mono text-[10px] leading-4 text-soc-muted">{detailSummary(event)}</p>

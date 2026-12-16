@@ -20,7 +20,7 @@ from sqlalchemy import Engine, create_engine, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, hash_password
 from app.db.init_db import seed_default_roles
 from app.db.session import get_db
@@ -327,6 +327,11 @@ def test_evaluate_recommends_block_and_is_idempotent(
 def test_evaluate_requires_approval_then_approve_reject(
     api: TestClient, db_session: Session, users: dict[str, User]
 ) -> None:
+    # Isolate from ambient .env (Settings() reads it): approval must remain
+    # unexecuted under explicit dry-run, never touching a real helper.
+    api.app.dependency_overrides[get_settings] = lambda: fake_settings(
+        ubuntu_firewall_enabled=True, ubuntu_firewall_dry_run=True
+    )
     make_policy_db(db_session, name="approval-block", requires_approval=True)
     alert = make_alert_db(db_session, "pol-alert-approval")
 

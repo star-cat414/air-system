@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
@@ -40,20 +41,6 @@ function StatePill({ state }: { state: ServiceState }) {
   );
 }
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function formatUptime(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -151,7 +138,12 @@ async function SystemHealthDashboard() {
     },
     {
       name: "PostgreSQL database",
-      detail: databaseComponent?.detail ?? "Database probe unavailable",
+      detail: !databaseComponent
+        ? "Database probe unavailable"
+        : (databaseComponent.detail ??
+          (databaseComponent.status === "ok"
+            ? `Connected · probe ${databaseComponent.latency_ms?.toFixed(1) ?? "—"} ms`
+            : "Database probe failed")),
       state: databaseState,
       checkedAt: system?.timestamp,
       icon: Database,
@@ -177,7 +169,7 @@ async function SystemHealthDashboard() {
     {
       name: "Suricata IDS",
       detail: suricataLatest?.items[0]
-        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(suricataLatest.items[0].alert_timestamp)} UTC (no direct probe endpoint)`
+        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(suricataLatest.items[0].alert_timestamp, { second: true })} UTC (no direct probe endpoint)`
         : "No stored Suricata telemetry yet — Not Connected (no direct probe endpoint)",
       state: suricataLatest?.items[0] ? "online" : "unknown",
       checkedAt: suricataLatest?.items[0]?.alert_timestamp,
@@ -186,7 +178,7 @@ async function SystemHealthDashboard() {
     {
       name: "Nginx",
       detail: nginxLatest?.items[0]
-        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(nginxLatest.items[0].alert_timestamp)} UTC (no direct probe endpoint)`
+        ? `Telemetry via Wazuh Indexer · last event ${formatTimestamp(nginxLatest.items[0].alert_timestamp, { second: true })} UTC (no direct probe endpoint)`
         : "No stored Nginx telemetry yet — Not Connected (no direct probe endpoint)",
       state: nginxLatest?.items[0] ? "online" : "unknown",
       checkedAt: nginxLatest?.items[0]?.alert_timestamp,
@@ -240,7 +232,7 @@ async function SystemHealthDashboard() {
           "Network status",
           `${hostMetrics.network_interface ?? "—"}${hostMetrics.network_speed_mbps != null ? ` · ${hostMetrics.network_speed_mbps} Mbps` : ""} · ↓ ${formatBytes(hostMetrics.network_rx_bytes)} ↑ ${formatBytes(hostMetrics.network_tx_bytes)}`,
         ],
-        ["Last checked", formatTimestamp(hostMetrics.checked_at)],
+        ["Last checked", formatTimestamp(hostMetrics.checked_at, { second: true })],
       ]
     : [
         ["CPU usage", "Unknown — metrics helper unavailable"],
@@ -250,7 +242,7 @@ async function SystemHealthDashboard() {
         ["Network status", firewall?.reachable ? "SSH reachable" : "Unknown / unreachable"],
         [
           "Last checked",
-          formatTimestamp(hostMetrics?.checked_at ?? firewall?.checked_at),
+          formatTimestamp(hostMetrics?.checked_at ?? firewall?.checked_at, { second: true }),
         ],
       ];
 
@@ -293,7 +285,7 @@ async function SystemHealthDashboard() {
                     <p className="mt-0.5 truncate text-[10px] text-soc-faint">{service.detail}</p>
                   </div>
                   <span className="hidden font-mono text-[9px] text-soc-faint sm:block">
-                    {service.checkedAt ? formatTimestamp(service.checkedAt) : "—"}
+                    {service.checkedAt ? formatTimestamp(service.checkedAt, { second: true }) : "—"}
                   </span>
                   <StatePill state={service.state} />
                 </li>
@@ -402,7 +394,7 @@ export default async function SystemHealthPage() {
       <PageHeader
         eyebrow="Platform"
         title="System health"
-        description="Live status for the control plane, database, Wazuh services, SSH and UFW — probed by FastAPI at request time."
+        description="Is every security tool working? Live status of all components."
         badge="Live health probe"
       />
       <Suspense

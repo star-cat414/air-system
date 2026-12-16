@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -17,19 +18,6 @@ export const metadata: Metadata = {
   title: "Policy",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function actionLabel(action: string): string {
   return action
@@ -94,9 +82,9 @@ async function PolicyDetailDashboard({
     ["Enabled", policy.is_enabled ? "Yes" : "No"],
     ["Version", `v${policy.version}`],
     ["Cooldown", policy.cooldown_seconds ? `${policy.cooldown_seconds}s` : "—"],
-    ["Last triggered (UTC)", formatTimestamp(policy.last_triggered_at)],
-    ["Created (UTC)", formatTimestamp(policy.created_at)],
-    ["Updated (UTC)", formatTimestamp(policy.updated_at)],
+    ["Last triggered (UTC)", formatTimestampLong(policy.last_triggered_at)],
+    ["Created (UTC)", formatTimestampLong(policy.created_at)],
+    ["Updated (UTC)", formatTimestampLong(policy.updated_at)],
   ];
 
   return (
@@ -161,7 +149,7 @@ async function PolicyDetailDashboard({
                   <span className="absolute left-0 top-1.5 size-1.5 rounded-full bg-soc-accent" aria-hidden="true" />
                   <p className="text-xs font-medium text-soc-text">{actionLabel(event.action)}</p>
                   <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-faint">
-                    {formatTimestamp(event.created_at)} · {event.actor_username ?? "System"}
+                    {formatTimestampLong(event.created_at)} · {event.actor_username ?? "System"}
                   </p>
                   {detailSummary(event) ? (
                     <p className="mt-1 break-words font-mono text-[10px] leading-4 text-soc-muted">{detailSummary(event)}</p>
@@ -194,7 +182,7 @@ async function PolicyDetailDashboard({
                   </p>
                   <p className="mt-1 text-xs leading-5 text-soc-muted">{decision.reason}</p>
                   <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-soc-faint">
-                    {formatTimestamp(decision.evaluation_timestamp)} · target {decision.target_ip ?? "—"} · alert{" "}
+                    {formatTimestampLong(decision.evaluation_timestamp)} · target {decision.target_ip ?? "—"} · alert{" "}
                     {decision.wazuh_alert_id ?? "—"}
                   </p>
                 </li>

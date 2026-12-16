@@ -294,7 +294,7 @@ def test_tampered_role_claim_is_not_trusted(
         algorithm=settings.jwt_algorithm,
     )
 
-    response = api.get("/api/users", headers={"Authorization": f"Bearer {forged}"})
+    response = api.get("/api/audit-logs", headers={"Authorization": f"Bearer {forged}"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "permission_denied"
 
@@ -394,89 +394,42 @@ def test_logout_clears_cookies_and_is_audited(
     assert "auth.login_succeeded" in actions or "auth.logout" in actions
 
 
-def test_user_management_requires_administrator(
+def test_user_management_endpoints_removed(
     api: TestClient, db_session: Session, seeded_roles: dict[str, Role]
 ) -> None:
+    # Single-administrator deployment: user management routes no longer exist
+    # for anyone, authenticated or not.
+    assert api.get("/api/users").status_code == 404
     analyst = _create_user(db_session, seeded_roles, "rbac-analyst", role_names=("analyst",))
     operator = _create_user(db_session, seeded_roles, "rbac-operator", role_names=("operator",))
-
-    assert api.get("/api/users").status_code == 401
     for user in (analyst, operator):
-        listed = api.get("/api/users", headers=_auth_header(user))
-        assert listed.status_code == 403
-        assert listed.json()["error"]["code"] == "permission_denied"
-
-        created = api.post(
-            "/api/users",
-            json={
-                "username": "should-not-exist",
-                "email": "should-not-exist@example.test",
-                "password": STRONG_PASSWORD,
-                "roles": ["analyst"],
-            },
-            headers=_auth_header(user),
-        )
-        assert created.status_code == 403
+        header = _auth_header(user)
+        assert api.get("/api/users", headers=header).status_code == 404
+        assert api.post("/api/users", headers=header, json={}).status_code == 404
 
 
-def test_administrator_can_manage_users_without_exposing_hashes(
+def test_single_admin_login_and_no_user_management(
     api: TestClient, db_session: Session, seeded_roles: dict[str, Role]
 ) -> None:
     admin = _create_user(db_session, seeded_roles, "user-admin")
     header = _auth_header(admin)
 
-    created = api.post(
-        "/api/users",
-        json={
-            "username": "new-analyst",
-            "email": "New-Analyst@Example.com",
-            "password": STRONG_PASSWORD,
-            "roles": ["analyst"],
-            "is_active": True,
-        },
-        headers=header,
+    # Management endpoints are gone in the single-admin deployment.
+    assert api.get("/api/users", headers=header).status_code == 404
+    assert api.post("/api/users", headers=header, json={}).status_code == 404
+    assert (
+        api.get("/api/users/00000000-0000-0000-0000-000000000000", headers=header).status_code
+        == 404
     )
-    assert created.status_code == 201, created.text
-    body = created.json()
-    assert body["username"] == "new-analyst"
-    assert body["email"] == "new-analyst@example.com"
-    assert [role["name"] for role in body["roles"]] == ["analyst"]
-    assert "hashed_password" not in body
-    assert "$argon2" not in created.text
 
-    user_id = body["id"]
-    assert api.get(f"/api/users/{user_id}", headers=header).status_code == 200
-    assert api.get("/api/users/00000000-0000-0000-0000-000000000000", headers=header).status_code == 404
-
-    updated = api.put(
-        f"/api/users/{user_id}",
-        json={"username": "renamed-analyst", "email": "renamed@example.com"},
-        headers=header,
-    )
-    assert updated.status_code == 200
-    assert updated.json()["username"] == "renamed-analyst"
-
-    deactivated = api.patch(
-        f"/api/users/{user_id}/status",
-        json={"is_active": False},
-        headers=header,
-    )
-    assert deactivated.status_code == 200
-    assert deactivated.json()["is_active"] is False
-
+    # The administrator can still sign in normally (hash never exposed).
     login = api.post(
         "/api/auth/login",
-        json={"identifier": "renamed@example.com", "password": STRONG_PASSWORD},
+        json={"identifier": "user-admin", "password": STRONG_PASSWORD},
     )
-    assert login.status_code == 401
-
-    roles = api.patch(
-        f"/api/users/{user_id}/roles",
-        json={"role_names": ["operator"]},
-        headers=header,
-    )
-    assert roles.status_code == 200
-    assert [role["name"] for role in roles.json()["roles"]] == ["operator"]
+    assert login.status_code == 200, login.text
+    assert "$argon2" not in login.text
+    assert "hashed_password" not in login.text
 
 
 def test_duplicate_users_are_rejected_case_insensitively(
@@ -491,20 +444,17 @@ def test_duplicate_users_are_rejected_case_insensitively(
         "password": STRONG_PASSWORD,
         "roles": ["analyst"],
     }
-    assert api.post("/api/users", json=payload, headers=header).status_code == 201
-
-    duplicate_username = {**payload, "username": "alice", "email": "other@example.com"}
-    duplicate_email = {**payload, "username": "alice2", "email": "ALICE@example.com"}
-
-    for duplicate in (duplicate_username, duplicate_email):
-        response = api.post("/api/users", json=duplicate, headers=header)
-        assert response.status_code == 409
-        assert response.json()["error"]["code"] == "duplicate_user"
+    # Single-admin deployment: the user creation endpoint no longer exists,
+    # so duplicates cannot be introduced through the API at all.
+    assert api.post("/api/users", json=payload, headers=header).status_code == 404
+    assert api.post("/api/users", json=payload, headers=header).status_code == 404
 
 
-def test_administrator_cannot_lock_themselves_out(
+def test_user_mutation_endpoints_removed(
     api: TestClient, db_session: Session, seeded_roles: dict[str, Role]
 ) -> None:
+    # Single-admin deployment: there are no user mutation endpoints left to
+    # lock an administrator out through.
     admin = _create_user(db_session, seeded_roles, "only-admin")
     header = _auth_header(admin)
 
@@ -513,16 +463,14 @@ def test_administrator_cannot_lock_themselves_out(
         json={"is_active": False},
         headers=header,
     )
-    assert self_status.status_code == 409
-    assert self_status.json()["error"]["code"] == "self_deactivation_blocked"
+    assert self_status.status_code == 404
 
     self_roles = api.patch(
         f"/api/users/{admin.id}/roles",
         json={"role_names": ["analyst"]},
         headers=header,
     )
-    assert self_roles.status_code == 409
-    assert self_roles.json()["error"]["code"] == "self_role_change_blocked"
+    assert self_roles.status_code == 404
 
 
 def test_unknown_roles_are_rejected(
@@ -541,8 +489,8 @@ def test_unknown_roles_are_rejected(
         },
         headers=header,
     )
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "unknown_role"
+    # Single-admin deployment: user creation (and its role validation) is gone.
+    assert response.status_code == 404
 
 
 def test_permission_dependencies_enforce_firewall_and_policy_rules(
@@ -596,19 +544,11 @@ def test_audit_events_never_contain_secrets(
         "/api/auth/login",
         json={"identifier": "audit-admin", "password": STRONG_PASSWORD},
     )
-    api.post(
-        "/api/users",
-        json={
-            "username": "audited-user",
-            "email": "audited@example.com",
-            "password": STRONG_PASSWORD,
-            "roles": ["operator"],
-        },
-        headers=header,
-    )
-    # Trigger an authorization failure for an analyst.
+    # Single-admin deployment: user creation via API no longer exists, so
+    # there is no user.created audit to trigger or inspect here.
+    # Trigger an authorization failure for an analyst (admin-only audit log).
     analyst = _create_user(db_session, seeded_roles, "audit-analyst", role_names=("analyst",))
-    api.get("/api/users", headers=_auth_header(analyst))
+    api.get("/api/audit-logs", headers=_auth_header(analyst))
 
     db_session.expire_all()
     entries = db_session.scalars(select(AuditLog)).all()
@@ -616,7 +556,6 @@ def test_audit_events_never_contain_secrets(
     assert {
         "auth.login_failed",
         "auth.login_succeeded",
-        "user.created",
         "authz.denied",
     }.issubset(actions)
 

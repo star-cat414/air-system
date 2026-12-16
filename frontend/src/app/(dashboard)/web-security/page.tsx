@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { RANGE_OPTIONS, singleSearchParam, topCounts } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -12,7 +14,6 @@ import { ErrorState, TableSkeleton } from "@/components/state-panels";
 import { requirePermission } from "@/lib/auth";
 import { isoHoursAgo } from "@/lib/time-range";
 import { listStoredAlerts } from "@/services/alerts";
-import type { StoredAlertSummary } from "@/types";
 
 export const metadata: Metadata = {
   title: "Web Security",
@@ -20,54 +21,15 @@ export const metadata: Metadata = {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const RANGE_OPTIONS = [
-  { value: "15m", label: "Last 15 minutes", hours: 0.25 },
-  { value: "1h", label: "Last 1 hour", hours: 1 },
-  { value: "24h", label: "Last 24 hours", hours: 24 },
-  { value: "7d", label: "Last 7 days", hours: 168 },
-] as const;
 
 const inputClass =
   "rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
-const submitClass =
-  "rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10";
+const submitClass = "btn btn-primary";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
-function topCounts(
-  items: StoredAlertSummary[],
-  pick: (item: StoredAlertSummary) => string | null,
-  limit = 8,
-): Array<{ category: string; count: number }> {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    const key = pick(item);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit);
-}
 
 function statusClass(code: number | null): string {
   if (code == null) return "—";
@@ -79,11 +41,11 @@ function statusClass(code: number | null): string {
 }
 
 async function WebSecurityDashboard({ params }: { params: SearchParams }) {
-  const rangeKey = single(params, "range") ?? "24h";
+  const rangeKey = singleSearchParam(params, "range") ?? "7d";
   const range =
     RANGE_OPTIONS.find((option) => option.value === rangeKey) ?? RANGE_OPTIONS[2];
-  const sourceIp = single(params, "source_ip");
-  const levelRaw = single(params, "level");
+  const sourceIp = singleSearchParam(params, "source_ip");
+  const levelRaw = singleSearchParam(params, "level");
   const ruleLevelMin =
     levelRaw && ["12", "8", "4"].includes(levelRaw)
       ? Number.parseInt(levelRaw, 10)
@@ -180,12 +142,12 @@ async function WebSecurityDashboard({ params }: { params: SearchParams }) {
             </select>
           </div>
           <div>
-            <label htmlFor="web-source-ip" className={labelClass}>Source IP</label>
+            <label htmlFor="web-source-ip" className={labelClass}>Attacker IP</label>
             <input id="web-source-ip" name="source_ip" className={inputClass} placeholder="192.168.1.22" defaultValue={sourceIp ?? ""} />
           </div>
           <div className="flex items-end gap-2">
             <button type="submit" className={submitClass}>Apply filters</button>
-            <Link href="/web-security" className="text-[11px] text-soc-muted hover:text-soc-text">Clear</Link>
+            <Link href="/web-security" className="btn btn-danger">Clear</Link>
           </div>
         </form>
       </section>
@@ -260,7 +222,7 @@ async function WebSecurityDashboard({ params }: { params: SearchParams }) {
                 <thead className="bg-soc-raised font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">Timestamp (UTC)</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Source IP</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Attacker IP</th>
                     <th scope="col" className="px-4 py-3 font-medium">Method</th>
                     <th scope="col" className="px-4 py-3 font-medium">Requested URL</th>
                     <th scope="col" className="px-4 py-3 font-medium">Attack type</th>
@@ -325,7 +287,7 @@ export default async function WebSecurityPage({
       <PageHeader
         eyebrow="Web security"
         title="Web Security"
-        description="Nginx HTTP attack detection — SQL injection, XSS, traversal, brute-force and abnormal status patterns classified by Wazuh and stored as alerts."
+        description="Web attacks — SQL injection, XSS, brute force, and more."
         badge="Nginx → Wazuh → SOC"
       />
       <Suspense fallback={<TableSkeleton rows={8} />}>

@@ -1,5 +1,8 @@
 """System-level API routes."""
 
+import threading
+import time
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -70,4 +73,27 @@ def host_metrics(
     client: HostMetricsClient = Depends(get_host_metrics_client),
     _: User = Depends(require_permissions(Permission.SYSTEM_HEALTH_READ)),
 ) -> HostMetricsRead:
-    return host_metrics_service.get_host_metrics(client)
+    return _get_host_metrics_cached(client)
+
+
+# Host metrics cost one SSH round-trip plus an in-helper CPU sampling window
+# (seconds). Status pages only need ~10s freshness, so cache briefly at the
+# route layer instead of re-running the helper on every page load.
+_METRICS_CACHE_TTL_SECONDS = 10.0
+_metrics_cache: tuple[float, HostMetricsRead] | None = None
+_metrics_cache_lock = threading.Lock()
+
+
+def _get_host_metrics_cached(client: HostMetricsClient) -> HostMetricsRead:
+    global _metrics_cache
+    now = time.monotonic()
+    with _metrics_cache_lock:
+        if (
+            _metrics_cache is not None
+            and now - _metrics_cache[0] < _METRICS_CACHE_TTL_SECONDS
+        ):
+            return _metrics_cache[1]
+    result = host_metrics_service.get_host_metrics(client)
+    with _metrics_cache_lock:
+        _metrics_cache = (now, result)
+    return result

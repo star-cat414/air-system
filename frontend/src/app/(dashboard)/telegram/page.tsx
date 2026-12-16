@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -14,19 +15,6 @@ export const metadata: Metadata = {
   title: "Telegram Notifications",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function TelegramDashboard({ canTest }: { canTest: boolean }) {
   const [status, preferences] = await Promise.all([
@@ -170,7 +158,7 @@ export default async function TelegramPage() {
       <PageHeader
         eyebrow="Notifications"
         title="Telegram Notifications"
-        description="Telegram Bot API channel for critical/high security events. Credentials stay in the backend environment — this page only ever shows safe status."
+        description="Get critical alerts sent to Telegram."
         badge="Backend-only secrets"
       />
       <Suspense fallback={<TableSkeleton rows={5} />}>

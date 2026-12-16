@@ -3,6 +3,13 @@
 Alembic imports this module before reading ``Base.metadata``.
 """
 
+from app.models.ai_intelligence import (
+    AiRuleRecommendation,
+    AttackPattern,
+    DetectionRule,
+    RuleInstallationHistory,
+    RuleValidationResult,
+)
 from app.models.alert import Alert
 from app.models.associations import incident_alerts, user_roles
 from app.models.audit_log import AuditLog
@@ -22,9 +29,12 @@ from app.models.system_status import SystemStatus
 from app.models.user import User
 
 __all__ = [
+    "AiRuleRecommendation",
     "Alert",
+    "AttackPattern",
     "AuditLog",
     "BlockedIP",
+    "DetectionRule",
     "Incident",
     "IncidentEvidence",
     "IncidentNote",
@@ -35,6 +45,8 @@ __all__ = [
     "NotificationPreference",
     "Policy",
     "ResponseAction",
+    "RuleInstallationHistory",
+    "RuleValidationResult",
     "Role",
     "SystemStatus",
     "ThreatIndicator",

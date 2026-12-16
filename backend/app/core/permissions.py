@@ -30,6 +30,7 @@ class Permission(StrEnum):
     USERS_ASSIGN_ROLES = "users:assign_roles"
 
     ALERTS_READ = "alerts:read"
+    ALERTS_UPDATE = "alerts:update"
 
     WAZUH_READ = "wazuh:read"
     WAZUH_SYNC = "wazuh:sync"
@@ -64,6 +65,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.ANALYST: frozenset(
         {
             Permission.ALERTS_READ,
+            Permission.ALERTS_UPDATE,
             Permission.WAZUH_READ,
             Permission.INCIDENTS_READ,
             Permission.INCIDENTS_CREATE,
@@ -79,6 +81,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
     RoleName.OPERATOR: frozenset(
         {
             Permission.ALERTS_READ,
+            Permission.ALERTS_UPDATE,
             Permission.WAZUH_READ,
             Permission.WAZUH_SYNC,
             Permission.INCIDENTS_READ,

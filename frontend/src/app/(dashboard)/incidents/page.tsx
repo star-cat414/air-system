@@ -1,3 +1,5 @@
+import { formatTimestampLong } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -51,25 +53,7 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "UTC",
-  }).format(date);
-}
 
 function toIsoParam(value: string | undefined): string | undefined {
   if (!value) {
@@ -103,7 +87,7 @@ function hrefWith(
 ): string {
   const search = new URLSearchParams();
   for (const key of QUERY_KEYS) {
-    const value = single(params, key);
+    const value = singleSearchParam(params, key);
     if (value) {
       search.set(key, value);
     }
@@ -128,19 +112,19 @@ async function IncidentsDashboard({
   canCreate: boolean;
   canAssign: boolean;
 }) {
-  const startIso = toIsoParam(single(params, "start_time"));
-  const endIso = toIsoParam(single(params, "end_time"));
+  const startIso = toIsoParam(singleSearchParam(params, "start_time"));
+  const endIso = toIsoParam(singleSearchParam(params, "end_time"));
   const query: IncidentQuery = {
-    search: single(params, "search"),
-    severity: single(params, "severity"),
-    status: single(params, "status"),
-    incident_type: single(params, "incident_type"),
-    source_ip: single(params, "source_ip"),
-    destination_ip: single(params, "destination_ip"),
-    assigned_user_id: single(params, "assigned_user_id"),
+    search: singleSearchParam(params, "search"),
+    severity: singleSearchParam(params, "severity"),
+    status: singleSearchParam(params, "status"),
+    incident_type: singleSearchParam(params, "incident_type"),
+    source_ip: singleSearchParam(params, "source_ip"),
+    destination_ip: singleSearchParam(params, "destination_ip"),
+    assigned_user_id: singleSearchParam(params, "assigned_user_id"),
     start_time: startIso,
     end_time: endIso,
-    page: parsePage(single(params, "page")),
+    page: parsePage(singleSearchParam(params, "page")),
     page_size: PAGE_SIZE,
     sort_by: "created_at",
     sort_order: "desc",
@@ -172,7 +156,7 @@ async function IncidentsDashboard({
   }
 
   const hasActiveFilters = QUERY_KEYS.some(
-    (key) => key !== "page" && single(params, key),
+    (key) => key !== "page" && singleSearchParam(params, key),
   );
 
   return (
@@ -213,11 +197,11 @@ async function IncidentsDashboard({
         <form method="get" action="/incidents" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="search" className={labelClass}>Search title / description</label>
-            <input id="search" name="search" type="text" placeholder="brute force" defaultValue={single(params, "search") ?? ""} className={inputClass} />
+            <input id="search" name="search" type="text" placeholder="brute force" defaultValue={singleSearchParam(params, "search") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="severity" className={labelClass}>Severity</label>
-            <select id="severity" name="severity" defaultValue={single(params, "severity") ?? ""} className={inputClass}>
+            <select id="severity" name="severity" defaultValue={singleSearchParam(params, "severity") ?? ""} className={inputClass}>
               <option value="">All severities</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>
@@ -228,7 +212,7 @@ async function IncidentsDashboard({
           </div>
           <div>
             <label htmlFor="status" className={labelClass}>Status</label>
-            <select id="status" name="status" defaultValue={single(params, "status") ?? ""} className={inputClass}>
+            <select id="status" name="status" defaultValue={singleSearchParam(params, "status") ?? ""} className={inputClass}>
               <option value="">All statuses</option>
               <option value="new">New</option>
               <option value="open">Open</option>
@@ -241,36 +225,36 @@ async function IncidentsDashboard({
           </div>
           <div>
             <label htmlFor="incident_type" className={labelClass}>Type</label>
-            <input id="incident_type" name="incident_type" type="text" placeholder="brute-force" defaultValue={single(params, "incident_type") ?? ""} className={inputClass} />
+            <input id="incident_type" name="incident_type" type="text" placeholder="brute-force" defaultValue={singleSearchParam(params, "incident_type") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="source_ip" className={labelClass}>Source IP</label>
-            <input id="source_ip" name="source_ip" type="text" placeholder="203.0.113.50" defaultValue={single(params, "source_ip") ?? ""} className={inputClass} />
+            <input id="source_ip" name="source_ip" type="text" placeholder="203.0.113.50" defaultValue={singleSearchParam(params, "source_ip") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="destination_ip" className={labelClass}>Destination IP</label>
-            <input id="destination_ip" name="destination_ip" type="text" placeholder="192.0.2.10" defaultValue={single(params, "destination_ip") ?? ""} className={inputClass} />
+            <input id="destination_ip" name="destination_ip" type="text" placeholder="192.0.2.10" defaultValue={singleSearchParam(params, "destination_ip") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="assigned_user_id" className={labelClass}>Assigned user</label>
             {canAssign && assignableUsers.length > 0 ? (
-              <select id="assigned_user_id" name="assigned_user_id" defaultValue={single(params, "assigned_user_id") ?? ""} className={inputClass}>
+              <select id="assigned_user_id" name="assigned_user_id" defaultValue={singleSearchParam(params, "assigned_user_id") ?? ""} className={inputClass}>
                 <option value="">Anyone</option>
                 {assignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>{user.username}</option>
                 ))}
               </select>
             ) : (
-              <input id="assigned_user_id" name="assigned_user_id" type="text" placeholder="User UUID" defaultValue={single(params, "assigned_user_id") ?? ""} className={inputClass} />
+              <input id="assigned_user_id" name="assigned_user_id" type="text" placeholder="User UUID" defaultValue={singleSearchParam(params, "assigned_user_id") ?? ""} className={inputClass} />
             )}
           </div>
           <div>
             <label htmlFor="start_time" className={labelClass}>Created from (UTC)</label>
-            <input id="start_time" name="start_time" type="datetime-local" defaultValue={single(params, "start_time") ?? ""} className={inputClass} />
+            <input id="start_time" name="start_time" type="datetime-local" defaultValue={singleSearchParam(params, "start_time") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="end_time" className={labelClass}>Created to (UTC)</label>
-            <input id="end_time" name="end_time" type="datetime-local" defaultValue={single(params, "end_time") ?? ""} className={inputClass} />
+            <input id="end_time" name="end_time" type="datetime-local" defaultValue={singleSearchParam(params, "end_time") ?? ""} className={inputClass} />
           </div>
           <div className="flex items-end gap-2">
             <button type="submit" className="rounded-lg border border-soc-accent/25 bg-soc-accent/[0.08] px-3.5 py-2 text-xs font-medium text-soc-accent transition hover:border-soc-accent/40 hover:bg-soc-accent/10">
@@ -355,9 +339,9 @@ async function IncidentsDashboard({
                       <span className="mt-1 block font-mono text-[9px] text-soc-faint">{incident.progress_pct}%</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-soc-muted">{incident.assigned_user?.username ?? "Unassigned"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(incident.first_seen)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(incident.last_seen)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(incident.created_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(incident.first_seen)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(incident.last_seen)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(incident.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -413,7 +397,7 @@ export default async function IncidentsPage({
       <PageHeader
         eyebrow="Operations"
         title="Incident management"
-        description="Create, assign, investigate and resolve incidents from stored Wazuh alerts. History is preserved in the incident timeline."
+        description="Investigate and resolve security incidents."
         badge="Lifecycle"
       />
       <Suspense fallback={<IncidentsSkeleton />}>

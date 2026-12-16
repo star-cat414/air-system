@@ -1,4 +1,6 @@
 "use client";
+import { formatTimestamp } from "@/lib/format";
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,19 +17,6 @@ function readCookie(name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function boolLabel(value: boolean | null | undefined): string {
   if (value === null || value === undefined) return "—";

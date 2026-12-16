@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -23,19 +24,6 @@ export const metadata: Metadata = {
   title: "Firewall",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function FirewallDashboard({ user }: { user: CurrentUser }) {
   const canExecute = user.permissions.includes("firewall:execute");
@@ -88,7 +76,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
         <MetricCard
           label="UFW firewall"
           value={health.ufw_active === null ? "Unknown" : health.ufw_active ? "Active" : "Inactive"}
-          note={`Checked ${formatTimestamp(health.checked_at)}`}
+          note={`Checked ${formatTimestampLong(health.checked_at)}`}
           icon={ShieldAlert}
           tone={health.ufw_active ? "green" : "amber"}
         />
@@ -200,7 +188,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
                         <span className="text-soc-faint">—</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(record.blocked_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(record.blocked_at)}</td>
                     {canExecute ? (
                       <td className="whitespace-nowrap px-4 py-3">
                         {record.status === "active" ? (
@@ -288,7 +276,7 @@ async function FirewallDashboard({ user }: { user: CurrentUser }) {
                     <td className="px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">{action.execution_status}</td>
                     <td className="px-4 py-3 font-mono text-[10px] uppercase text-soc-muted">{action.execution_mode}</td>
                     <td className="max-w-xs px-4 py-3 text-xs text-soc-muted">{action.error_message ?? action.result ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestamp(action.created_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">{formatTimestampLong(action.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -321,7 +309,7 @@ export default async function FirewallPage() {
       <PageHeader
         eyebrow="Operations"
         title="Firewall control"
-        description="Ubuntu UFW state and controlled manual block/unblock through the restricted helper over verified SSH. Dry-run by default."
+        description="Ubuntu firewall rules. Block or unblock an IP manually."
         badge="Restricted SSH"
       />
       <Suspense fallback={<FirewallSkeleton />}>

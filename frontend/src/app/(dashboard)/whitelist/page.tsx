@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShieldCheck, ShieldOff } from "lucide-react";
@@ -15,17 +16,6 @@ export const metadata: Metadata = {
   title: "Whitelist",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function isExpired(value: string | null): boolean {
   return value !== null && new Date(value).getTime() <= Date.now();
@@ -148,10 +138,10 @@ async function WhitelistDashboard({ canManage }: { canManage: boolean }) {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
-                        {formatTimestamp(entry.expires_at)}
+                        {formatTimestampLong(entry.expires_at)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[10px] text-soc-faint">
-                        {formatTimestamp(entry.created_at)}
+                        {formatTimestampLong(entry.created_at)}
                       </td>
                       {canManage ? (
                         <td className="whitespace-nowrap px-4 py-3">
@@ -179,7 +169,7 @@ export default async function WhitelistPage() {
       <PageHeader
         eyebrow="Governance"
         title="IP whitelist"
-        description="Analyst-managed suppression control. Whitelisted addresses are ignored before VirusTotal and can never trigger or authorize a firewall action."
+        description="Trusted IPs that are always ignored. They can never be blocked."
         badge="Suppression only"
       />
       <Suspense fallback={<TableSkeleton rows={6} />}>

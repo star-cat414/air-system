@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BellRing, CircleDashed, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
@@ -15,20 +16,6 @@ export const metadata: Metadata = {
   title: "Settings",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function SettingsDashboard({ user }: { user: CurrentUser }) {
   const [health, responseConfig, notificationPrefs] = await Promise.all([
@@ -42,7 +29,7 @@ async function SettingsDashboard({ user }: { user: CurrentUser }) {
     ["Email", user.email],
     ["Roles", user.roles.map((role) => role.name).join(", ") || "—"],
     ["Account status", user.is_active ? "Active" : "Inactive"],
-    ["Last login", formatTimestamp(user.last_login_at)],
+    ["Last login", formatTimestamp(user.last_login_at, { year: true })],
   ];
 
   return (
@@ -142,7 +129,7 @@ export default async function SettingsPage() {
       <PageHeader
         eyebrow="Platform"
         title="Settings"
-        description="Profile, appearance, notification preferences and read-only system configuration."
+        description="Your profile and preferences."
         badge="Preferences"
       />
       <Suspense

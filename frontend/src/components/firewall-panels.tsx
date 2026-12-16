@@ -11,8 +11,7 @@ const inputClass =
   "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
-const submitClass =
-  "rounded-lg border border-soc-red/30 bg-soc-red/[0.08] px-3.5 py-2 text-xs font-medium text-soc-red transition hover:border-soc-red/50 hover:bg-soc-red/10 disabled:cursor-wait disabled:opacity-60";
+const submitClass = "btn btn-danger";
 
 function readCookie(name: string): string | undefined {
   if (typeof document === "undefined") {
@@ -225,7 +224,7 @@ export function UnblockIpButton({ ip, dryRun }: { ip: string; dryRun: boolean })
         type="button"
         onClick={handleUnblock}
         disabled={pending}
-        className="text-[11px] font-medium text-soc-accent hover:text-soc-text disabled:opacity-60"
+        className="btn btn-success"
       >
         {pending ? "Working…" : "Unblock"}
       </button>

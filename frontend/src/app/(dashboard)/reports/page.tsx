@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -38,6 +40,7 @@ const RANGES = [
   { hours: 168, label: "Last 7 days" },
   { hours: 720, label: "Last 30 days" },
   { hours: 2160, label: "Last 90 days" },
+{ hours: 8760, label: "All time" },
 ] as const;
 
 const inputClass =
@@ -45,24 +48,7 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function toIsoParam(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -120,7 +106,7 @@ async function ReportsDashboard({
     return (
       <ErrorState
         title="Report data is unavailable"
-        message="The control-plane API could not be reached, or the selected period/filter combination is invalid (custom ranges are limited to 90 days). Reports are generated only from real PostgreSQL data via FastAPI."
+        message="The control-plane API could not be reached, or the selected period/filter combination is invalid (supported periods run from 24 hours to all time). Reports are generated only from real PostgreSQL data via FastAPI."
       />
     );
   }
@@ -325,13 +311,13 @@ export default async function ReportsPage({
 }) {
   await requirePermission("reports:read");
   const params = await searchParams;
-  const rawRange = typeof params.range === "string" ? Number.parseInt(params.range, 10) : 24;
-  const rangeHours = [24, 168, 720, 2160].includes(rawRange) ? rawRange : 24;
-  const customStart = toIsoParam(single(params, "start_time"));
-  const customEnd = toIsoParam(single(params, "end_time"));
+  const rawRange = typeof params.range === "string" ? Number.parseInt(params.range, 10) : 168;
+  const rangeHours = [24, 168, 720, 2160, 8760].includes(rawRange) ? rawRange : 168;
+  const customStart = toIsoParam(singleSearchParam(params, "start_time"));
+  const customEnd = toIsoParam(singleSearchParam(params, "end_time"));
   const isCustom = Boolean(customStart && customEnd);
-  const severity = single(params, "severity");
-  const category = single(params, "category");
+  const severity = singleSearchParam(params, "severity");
+  const category = singleSearchParam(params, "category");
 
   const exportBase: ReportExportBase & { startIso?: string; endIso?: string } = isCustom
     ? { start_time: customStart, end_time: customEnd, startIso: customStart, endIso: customEnd, severity, category }
@@ -342,7 +328,7 @@ export default async function ReportsPage({
       <PageHeader
         eyebrow="Governance"
         title="SOC Reports & Security Analytics"
-        description="Evidence-based reporting from PostgreSQL: trends, distributions, response and firewall activity for the selected period."
+        description="Reports and exports built from real security data."
         badge="Analytics"
         action={
           <div className="flex flex-wrap gap-2" aria-label="Time range">
@@ -392,11 +378,11 @@ export default async function ReportsPage({
           </div>
           <div>
             <label htmlFor="start_time" className={labelClass}>Custom from (UTC)</label>
-            <input id="start_time" name="start_time" type="datetime-local" defaultValue={single(params, "start_time") ?? ""} className={inputClass} />
+            <input id="start_time" name="start_time" type="datetime-local" defaultValue={singleSearchParam(params, "start_time") ?? ""} className={inputClass} />
           </div>
           <div>
             <label htmlFor="end_time" className={labelClass}>Custom to (UTC)</label>
-            <input id="end_time" name="end_time" type="datetime-local" defaultValue={single(params, "end_time") ?? ""} className={inputClass} />
+            <input id="end_time" name="end_time" type="datetime-local" defaultValue={singleSearchParam(params, "end_time") ?? ""} className={inputClass} />
           </div>
           <p className="text-[11px] leading-5 text-soc-faint sm:col-span-2 xl:col-span-4">
             Set both custom dates to override the preset range (max 90 days). Preset pills above

@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -31,19 +32,6 @@ export const metadata: Metadata = {
   title: "Response Center",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 const MODE_META: Record<string, { label: string; banner: string; blurb: string }> = {
   dry_run: {
@@ -307,7 +295,7 @@ export default async function ResponseCenterPage() {
       <PageHeader
         eyebrow="Operations"
         title="Automated Response Center"
-        description="Response modes, pending approvals and execution history. FastAPI decides; the restricted Ubuntu helper executes only when every gate allows."
+        description="Response controls, approvals, and action history."
         badge="Response engine"
       />
       <Suspense fallback={<TableSkeleton rows={6} />}>

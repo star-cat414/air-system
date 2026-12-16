@@ -55,6 +55,67 @@ def _as_int(value: Any) -> int | None:
         return None
 
 
+@dataclass(frozen=True)
+class NetworkSnapshot:
+    sampled_at: str | None
+    interfaces: list[dict[str, Any]]
+    connections: list[dict[str, Any]]
+
+
+def _as_str(value: Any, limit: int = 64) -> str | None:
+    return str(value)[:limit] if isinstance(value, str) and value else None
+
+
+def parse_network_snapshot(payload: Any) -> NetworkSnapshot:
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        raise HostMetricsError(
+            "The Ubuntu host-metrics helper reported an error.",
+            category=HostMetricsErrorCategory.HELPER_ERROR,
+        )
+    interfaces: list[dict[str, Any]] = []
+    raw_interfaces = payload.get("interfaces")
+    if isinstance(raw_interfaces, list):
+        for item in raw_interfaces[:32]:
+            if not isinstance(item, dict):
+                continue
+            interfaces.append({
+                "name": _as_str(item.get("name"), 32),
+                "mac": _as_str(item.get("mac"), 32),
+                "mtu": _as_int(item.get("mtu")),
+                "operstate": _as_str(item.get("operstate"), 16),
+                "speed_mbps": _as_int(item.get("speed_mbps")),
+                "ipv4": _as_str(item.get("ipv4"), 64),
+                "rx_bytes": _as_int(item.get("rx_bytes")),
+                "rx_packets": _as_int(item.get("rx_packets")),
+                "rx_errors": _as_int(item.get("rx_errors")),
+                "rx_dropped": _as_int(item.get("rx_dropped")),
+                "tx_bytes": _as_int(item.get("tx_bytes")),
+                "tx_packets": _as_int(item.get("tx_packets")),
+                "tx_errors": _as_int(item.get("tx_errors")),
+                "tx_dropped": _as_int(item.get("tx_dropped")),
+            })
+    connections: list[dict[str, Any]] = []
+    raw_connections = payload.get("connections")
+    if isinstance(raw_connections, list):
+        for item in raw_connections[:300]:
+            if not isinstance(item, dict):
+                continue
+            connections.append({
+                "protocol": _as_str(item.get("protocol"), 8),
+                "local_ip": _as_str(item.get("local_ip"), 64),
+                "local_port": _as_int(item.get("local_port")),
+                "remote_ip": _as_str(item.get("remote_ip"), 64),
+                "remote_port": _as_int(item.get("remote_port")),
+                "state": _as_str(item.get("state"), 24),
+                "process": _as_str(item.get("process"), 64),
+            })
+    return NetworkSnapshot(
+        sampled_at=_as_str(payload.get("timestamp"), 40),
+        interfaces=interfaces,
+        connections=connections,
+    )
+
+
 def parse_metrics(payload: Any) -> HostMetricsData:
     if not isinstance(payload, dict) or payload.get("success") is not True:
         raise HostMetricsError(
@@ -173,7 +234,7 @@ class HostMetricsClient:
                 pass
             self._client = None
 
-    def get_metrics(self) -> HostMetricsData:
+    def _fetch_payload(self) -> dict[str, Any]:
         if self._client is None:
             raise HostMetricsError(
                 "SSH connection has not been established.",
@@ -215,7 +276,13 @@ class HostMetricsClient:
                 "The Ubuntu host-metrics helper reported an error.",
                 category=HostMetricsErrorCategory.HELPER_ERROR,
             )
-        return parse_metrics(payload)
+        return payload
+
+    def get_metrics(self) -> HostMetricsData:
+        return parse_metrics(self._fetch_payload())
+
+    def get_network_snapshot(self) -> NetworkSnapshot:
+        return parse_network_snapshot(self._fetch_payload())
 
     @classmethod
     def from_settings(

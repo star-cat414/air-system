@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -19,19 +20,6 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const inputClass =
   "w-full rounded-lg border border-soc-line bg-soc-raised px-3 py-2 text-xs text-soc-text focus:border-soc-accent/40 focus:outline-none";
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function IpDashboard({ address }: { address?: string }) {
   if (!address) {
@@ -207,7 +195,7 @@ export default async function IpInvestigationPage({
       <PageHeader
         eyebrow="Operations"
         title="IP investigation"
-        description="Locally observed telemetry for an address: alerts, incidents, categories and response actions. No external lookups are made."
+        description="Everything we know about one IP address."
         badge="Investigation"
       />
       <section className="soc-panel mb-5 p-4" aria-labelledby="ip-search-title">

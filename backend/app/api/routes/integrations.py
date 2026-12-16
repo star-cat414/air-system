@@ -18,7 +18,10 @@ from app.core.config import Settings, get_settings
 from app.core.permissions import Permission
 from app.db.session import get_db
 from app.integrations.wazuh.indexer import WazuhIndexerClient
-from app.integrations.wazuh.manager import WazuhManagerClient
+from app.integrations.wazuh.manager import (
+    WazuhManagerClient,
+    get_shared_manager_client,
+)
 from app.models.user import User
 from app.schemas.wazuh import (
     WazuhAgent,
@@ -37,11 +40,9 @@ router = APIRouter(prefix="/integrations/wazuh", tags=["wazuh"])
 
 
 def get_manager_client() -> Iterator[WazuhManagerClient]:
-    client = WazuhManagerClient.from_settings(get_settings())
-    try:
-        yield client
-    finally:
-        client.close()
+    # Shared process-wide client: token and connections are reused across
+    # requests instead of re-authenticating per request.
+    yield get_shared_manager_client(get_settings())
 
 
 def get_indexer_client() -> Iterator[WazuhIndexerClient]:

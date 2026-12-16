@@ -41,7 +41,7 @@ from app.services.dashboard_service import _classify_category
 
 EXPORT_ROW_LIMIT = 1000
 MAX_RANGE_DAYS = 90
-ALLOWED_RANGE_HOURS = (24, 168, 720, 2160)
+ALLOWED_RANGE_HOURS = (24, 168, 720, 2160, 8760)
 _PENDING_STATUSES = ("pending", "pending_approval", "approved", "executing", "unblock_pending")
 SEVERITY_LEVEL_RANGES: dict[str, tuple[int, int]] = {
     "critical": (12, 15),
@@ -72,7 +72,7 @@ def resolve_period(
         return start_time.astimezone(UTC), end_time.astimezone(UTC), max(hours, 1)
     hours = range_hours if range_hours is not None else 24
     if hours not in ALLOWED_RANGE_HOURS:
-        raise BusinessRuleError("range_hours must be one of 24, 168, 720, or 2160.")
+        raise BusinessRuleError("range_hours must be one of 24, 168, 720, 2160, or 8760.")
     return now - timedelta(hours=hours), now, hours
 
 

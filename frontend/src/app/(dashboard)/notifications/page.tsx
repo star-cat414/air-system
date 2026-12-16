@@ -1,3 +1,5 @@
+import { formatTimestamp } from "@/lib/format";
+import { singleSearchParam } from "@/lib/alert-page";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -26,30 +28,13 @@ const inputClass =
 const labelClass =
   "mb-1.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-soc-faint";
 
-function single(params: SearchParams, key: string): string | undefined {
-  const value = params[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 async function NotificationsList({ params }: { params: SearchParams }) {
-  const category = single(params, "category");
-  const readStatus = single(params, "read_status") ?? "all";
-  const severity = single(params, "severity");
-  const page = Math.max(1, Number.parseInt(single(params, "page") ?? "1", 10) || 1);
+  const category = singleSearchParam(params, "category");
+  const readStatus = singleSearchParam(params, "read_status") ?? "all";
+  const severity = singleSearchParam(params, "severity");
+  const page = Math.max(1, Number.parseInt(singleSearchParam(params, "page") ?? "1", 10) || 1);
   const pageSize = 20;
 
   const data = await listMyNotifications({
@@ -154,7 +139,7 @@ export default async function NotificationsPage({
       <PageHeader
         eyebrow="Operations"
         title="Notification Center"
-        description="Your security and system notifications, generated only from real application events. Opening one navigates — it never executes a response."
+        description="Your security notifications. Clicking one only opens the related page."
         badge="Per-user inbox"
       />
       <section className="soc-panel mb-5 p-4" aria-labelledby="notification-filters-title">
@@ -165,7 +150,7 @@ export default async function NotificationsPage({
         <form method="get" action="/notifications" className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="category" className={labelClass}>Category</label>
-            <select id="category" name="category" defaultValue={single(params, "category") ?? ""} className={inputClass}>
+            <select id="category" name="category" defaultValue={singleSearchParam(params, "category") ?? ""} className={inputClass}>
               <option value="">All categories</option>
               <option value="alert">Alerts</option>
               <option value="incident">Incidents</option>
@@ -175,7 +160,7 @@ export default async function NotificationsPage({
           </div>
           <div>
             <label htmlFor="read_status" className={labelClass}>Read status</label>
-            <select id="read_status" name="read_status" defaultValue={single(params, "read_status") ?? "all"} className={inputClass}>
+            <select id="read_status" name="read_status" defaultValue={singleSearchParam(params, "read_status") ?? "all"} className={inputClass}>
               <option value="all">All</option>
               <option value="unread">Unread</option>
               <option value="read">Read</option>
@@ -183,7 +168,7 @@ export default async function NotificationsPage({
           </div>
           <div>
             <label htmlFor="severity" className={labelClass}>Severity</label>
-            <select id="severity" name="severity" defaultValue={single(params, "severity") ?? ""} className={inputClass}>
+            <select id="severity" name="severity" defaultValue={singleSearchParam(params, "severity") ?? ""} className={inputClass}>
               <option value="">All severities</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>

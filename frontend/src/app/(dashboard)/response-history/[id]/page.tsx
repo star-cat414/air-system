@@ -1,3 +1,4 @@
+import { formatTimestampLong } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -18,17 +19,6 @@ export const metadata: Metadata = {
   title: "Response detail",
 };
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "UTC",
-      }).format(date);
-}
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -132,7 +122,7 @@ async function ResponseDetail({
             label="Approval"
             value={
               action.approved_by_id
-                ? `${action.approved_by_id.slice(0, 8)}… · ${formatTimestamp(action.approved_at)}`
+                ? `${action.approved_by_id.slice(0, 8)}… · ${formatTimestampLong(action.approved_at)}`
                 : "not approved"
             }
           />
@@ -140,7 +130,7 @@ async function ResponseDetail({
             label="Firewall result"
             value={action.error_message ?? action.result ?? "—"}
           />
-          <Field label="Block expiry" value={formatTimestamp(action.expires_at)} />
+          <Field label="Block expiry" value={formatTimestampLong(action.expires_at)} />
           <Field label="Telegram" value={action.telegram_status ?? "disabled"} />
         </div>
 
@@ -183,7 +173,7 @@ async function ResponseDetail({
               <li key={event.id} className="px-4 py-3">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <p className="font-mono text-[10px] uppercase text-soc-accent">{event.action}</p>
-                  <p className="font-mono text-[9px] text-soc-faint">{formatTimestamp(event.created_at)}</p>
+                  <p className="font-mono text-[9px] text-soc-faint">{formatTimestampLong(event.created_at)}</p>
                   <p className="ml-auto font-mono text-[9px] text-soc-faint">
                     {event.actor_username ?? "system"}
                   </p>

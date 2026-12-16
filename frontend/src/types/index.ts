@@ -180,6 +180,7 @@ export interface StoredAlertSummary {
   http_method: string | null;
   http_status_code: number | null;
   request_path: string | null;
+  event_type: string | null;
   status: string;
   alert_timestamp: string;
   created_at: string;

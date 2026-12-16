@@ -197,7 +197,10 @@ def test_status_parsing_and_remote_command_safety() -> None:
     assert "203.0.113.66; rm" not in state.commands[0]
     assert state.connect_kwargs["allow_agent"] is False
     assert state.connect_kwargs["look_for_keys"] is False
-    assert "password" not in state.connect_kwargs
+    # Password auth is only used when UBUNTU_SSH_PASSWORD is configured;
+    # test settings leave it unset, so key auth is selected with no password.
+    assert state.connect_kwargs.get("password") is None
+    assert state.connect_kwargs.get("key_filename")
     assert state.policy_types == ["RejectPolicy"]
     assert find_project_deny_rule(rules, "203.0.113.66") is not None
     assert find_project_deny_rule(rules, "198.51.100.1") is None

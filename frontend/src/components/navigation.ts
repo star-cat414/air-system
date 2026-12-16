@@ -8,6 +8,7 @@ import {
   Crosshair,
   Globe,
   FileBarChart2,
+  FileCode2,
   Flame,
   History,
   LayoutDashboard,
@@ -18,7 +19,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
-  UsersRound,
+  Sparkles,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -108,6 +109,20 @@ export const navigationSections: NavSection[] = [
         requiredPermissions: ["incidents:read"],
       },
       {
+        label: "AI Attack Intelligence",
+        href: "/ai-recommendations",
+        description: "AI-discovered patterns and rule recommendations",
+        icon: Sparkles,
+        requiredPermissions: ["alerts:read"],
+      },
+      {
+        label: "Detection Rules",
+        href: "/rules",
+        description: "Suricata and Wazuh rule registry",
+        icon: FileCode2,
+        requiredPermissions: ["alerts:read"],
+      },
+      {
         label: "Firewall",
         href: "/firewall",
         description: "Restricted UFW control plane",
@@ -166,13 +181,6 @@ export const navigationSections: NavSection[] = [
   {
     label: "Platform",
     items: [
-      {
-        label: "Users",
-        href: "/users",
-        description: "Accounts, roles and access status",
-        icon: UsersRound,
-        requiredPermissions: ["users:read"],
-      },
       {
         label: "Security Tools",
         href: "/tools",

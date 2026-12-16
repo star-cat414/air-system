@@ -804,7 +804,7 @@ def test_alerts_api_authentication_and_validation(
         ).status_code
         == 422
     )
-    assert api.get("/api/alerts", headers=headers, params={"page_size": 101}).status_code == 422
+    assert api.get("/api/alerts", headers=headers, params={"page_size": 1001}).status_code == 422
     assert (
         api.get(
             "/api/alerts",
@@ -813,6 +813,71 @@ def test_alerts_api_authentication_and_validation(
         ).status_code
         == 422
     )
+
+
+def test_alerts_search_and_rule_ids_filters(
+    api: TestClient,
+    users: dict[str, User],
+    fake_indexer: PagingIndexer,
+) -> None:
+    fake_indexer.hits = [
+        standard_hit("flt-std"),
+        suricata_hit("flt-suricata"),
+        nginx_hit("flt-nginx"),
+    ]
+    headers = auth_header(users["operator"])
+    assert api.post("/api/alerts/ingest", headers=headers, json={"lookback_minutes": 60}).status_code == 200
+
+    by_search = api.get("/api/alerts", headers=headers, params={"search": "brute force"})
+    assert by_search.status_code == 200, by_search.text
+    assert by_search.json()["total"] >= 1
+    assert all("brute force" in item["rule_description"].lower() for item in by_search.json()["items"])
+
+    by_ip_text = api.get("/api/alerts", headers=headers, params={"search": "203.0.113.50"})
+    assert by_ip_text.status_code == 200
+    assert {item["rule_id"] for item in by_ip_text.json()["items"]} == {"5710"}
+
+    by_rule_ids = api.get("/api/alerts", headers=headers, params={"rule_ids": "5710,86601"})
+    assert by_rule_ids.status_code == 200
+    assert {item["rule_id"] for item in by_rule_ids.json()["items"]} == {"5710", "86601"}
+
+    bad_ids = api.get("/api/alerts", headers=headers, params={"rule_ids": "abc"})
+    assert bad_ids.status_code == 422
+
+
+def test_alert_status_update_rbac_and_persistence(
+    api: TestClient,
+    db_session: Session,
+    users: dict[str, User],
+    fake_indexer: PagingIndexer,
+) -> None:
+    fake_indexer.hits = [standard_hit("status-std")]
+    operator_headers = auth_header(users["operator"])
+    assert api.post("/api/alerts/ingest", headers=operator_headers, json={"lookback_minutes": 60}).status_code == 200
+    alert = db_session.scalar(select(Alert).where(Alert.wazuh_alert_id == "status-std"))
+    assert alert is not None
+    alert_path = f"/api/alerts/{alert.id}/status"
+
+    viewer = api.patch(alert_path, headers=auth_header(users["viewer"]), json={"status": "triaged"})
+    assert viewer.status_code == 403
+
+    analyst = api.patch(alert_path, headers=auth_header(users["analyst"]), json={"status": "triaged"})
+    assert analyst.status_code == 200, analyst.text
+    assert analyst.json()["status"] == "triaged"
+
+    detail = api.get(f"/api/alerts/{alert.id}", headers=operator_headers)
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "triaged"
+
+    invalid = api.patch(alert_path, headers=operator_headers, json={"status": "banana"})
+    assert invalid.status_code == 422
+
+    missing = api.patch(
+        "/api/alerts/00000000-0000-0000-0000-000000000000/status",
+        headers=operator_headers,
+        json={"status": "closed"},
+    )
+    assert missing.status_code == 404
 
 
 def test_ingest_rbac_operator_and_admin_only(
