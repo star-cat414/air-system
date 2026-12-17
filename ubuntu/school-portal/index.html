@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenwood School · School Management System</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="sms-topbar">
+    <div class="sms-brand"><span class="sms-logo">GS</span><div><strong>Greenwood School</strong><small>School Management System</small></div></div>
+    <nav class="sms-nav">
+      <a href="/">Home</a><a href="/students.php">Students</a><a href="/teachers.php">Teachers</a><a href="/classes.php">Classes</a><a href="/courses.php">Courses</a><a href="/attendance.php">Attendance</a><a href="/exams.php">Examinations</a><a href="/results.php">Results</a><a href="/upload.php">Documents</a><a href="/login.php">Login</a>
+    </nav>
+  </header>
+  <main class="sms-main">
+    <section class="sms-hero">
+      <span class="badge">Lab monitoring target</span>
+      <h1>Welcome to Greenwood School</h1>
+      <p>Student records, classes, attendance, examinations and results — the system this SOC watches. Every visit, login attempt and upload is recorded in the Nginx logs and analysed by Wazuh and Suricata.</p>
+      <div class="sms-actions">
+        <a class="btn btn-primary" href="/login.php">Staff Login</a>
+        <a class="btn btn-secondary" href="/students.php">View Students</a>
+        <a class="btn btn-secondary" href="/upload.php">Upload Document</a>
+      </div>
+    </section>
+    <section class="sms-grid">
+      <a class="sms-card" href="/students.php"><h2>Student Management</h2><p>Enrollment records and student profiles.</p><span class="tag tag-blue">Students</span></a>
+      <a class="sms-card" href="/teachers.php"><h2>Teacher Management</h2><p>Faculty directory and assignments.</p><span class="tag tag-blue">Teachers</span></a>
+      <a class="sms-card" href="/attendance.php"><h2>Attendance</h2><p>Daily attendance tracking per class.</p><span class="tag tag-green">Attendance</span></a>
+      <a class="sms-card" href="/classes.php"><h2>Classes &amp; Courses</h2><p>Class schedules and course catalog.</p><span class="tag tag-green">Academics</span></a>
+      <a class="sms-card" href="/exams.php"><h2>Examinations</h2><p>Exam schedules and papers.</p><span class="tag tag-amber">Exams</span></a>
+      <a class="sms-card" href="/results.php"><h2>Results</h2><p>Published grade reports.</p><span class="tag tag-amber">Results</span></a>
+    </section>
+    <p class="note">Authorized lab use only. This school system runs on the isolated lab network — never exposed to the internet. Watch attacks appear under <strong>Web Security</strong> and <strong>Network Monitoring</strong> in the SOC dashboard after ingestion.</p>
+  </main>
+  <footer class="sms-footer">Greenwood School · AIR Security Lab · Monitored target</footer>
+</body>
+</html>

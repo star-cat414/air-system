@@ -59,6 +59,72 @@ function getServerClockSnapshot(): number | null {
   return null;
 }
 
+/** Live WebSocket connection indicator (reconnects with backoff). */
+function LiveConnectionPill() {
+  const [state, setState] = useState<"connecting" | "live" | "offline">("connecting");
+
+  useEffect(() => {
+    let alive = true;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | null = null;
+    let backoff = 1000;
+    const connect = () => {
+      if (!alive) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws/security-events`);
+      setState("connecting");
+      socket.onopen = () => {
+        if (!alive) return;
+        backoff = 1000;
+        setState("live");
+      };
+      socket.onmessage = () => {
+        if (alive) setState("live");
+      };
+      socket.onclose = () => {
+        if (!alive) return;
+        setState("offline");
+        retryTimer = window.setTimeout(connect, backoff);
+        backoff = Math.min(backoff * 2, 30000);
+      };
+      socket.onerror = () => {
+        try {
+          socket?.close();
+        } catch {
+          // already closing
+        }
+      };
+    };
+    connect();
+    return () => {
+      alive = false;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      try {
+        socket?.close();
+      } catch {
+        // already closed
+      }
+    };
+  }, []);
+
+  const styles = {
+    live: "border-green-400/30 bg-green-500/10 text-green-600",
+    connecting: "border-amber-400/30 bg-amber-500/10 text-amber-600",
+    offline: "border-red-400/30 bg-red-500/10 text-red-600",
+  }[state];
+  const dot = { live: "bg-green-500 status-pulse", connecting: "bg-amber-500", offline: "bg-red-500" }[state];
+  const label = { live: "Live", connecting: "Connecting", offline: "Offline" }[state];
+  return (
+    <span
+      className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] sm:inline-flex ${styles}`}
+      title="Real-time security event stream"
+    >
+      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
 function LiveClock() {
   const epochSeconds = useSyncExternalStore(
     subscribeClock,
@@ -237,6 +303,7 @@ export function Header({ user, onOpenNavigation, notifications }: HeaderProps) {
       </form>
 
       <div className="flex shrink-0 items-center gap-2.5">
+        <LiveConnectionPill />
         <LiveClock />
         <span className="hidden items-center gap-1.5 rounded-full border border-soc-accent/20 bg-soc-accent/[0.06] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-soc-accent xl:flex">
           <ShieldCheck className="size-3.5" aria-hidden="true" />

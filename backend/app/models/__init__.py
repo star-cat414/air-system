@@ -24,6 +24,7 @@ from app.models.notification_delivery import NotificationDelivery
 from app.models.policy import Policy
 from app.models.response_action import ResponseAction
 from app.models.role import Role
+from app.models.scan_job import ScanJob, ScanResult
 from app.models.threat_indicator import ThreatIndicator
 from app.models.system_status import SystemStatus
 from app.models.user import User
@@ -47,6 +48,8 @@ __all__ = [
     "ResponseAction",
     "RuleInstallationHistory",
     "RuleValidationResult",
+    "ScanJob",
+    "ScanResult",
     "Role",
     "SystemStatus",
     "ThreatIndicator",

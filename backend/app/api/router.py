@@ -14,8 +14,10 @@ from app.api.routes import (
     network,
     notifications,
     policies,
+    realtime,
     reports,
     response,
+    security_testing,
     system,
     wazuh_sync,
     whitelist,
@@ -37,5 +39,6 @@ api_router.include_router(notifications.router)
 api_router.include_router(wazuh_sync.router)
 api_router.include_router(whitelist.router)
 api_router.include_router(network.router)
+api_router.include_router(security_testing.router)
 api_router.include_router(ai_intelligence.ai_router)
 api_router.include_router(ai_intelligence.rules_router)

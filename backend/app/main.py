@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -14,6 +15,9 @@ from app.db.session import SessionLocal
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.api.routes.realtime import router as realtime_router
+from app.services.realtime_hub import hub
+from app.services.security_testing.service import queue_payloads
 from app.services.wazuh_scheduler import start_scheduler, stop_scheduler
 
 logger = logging.getLogger("air.app")
@@ -100,7 +104,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
                 ensure_single_admin(session, settings)
         except Exception:
             logger.exception("Initial administrator seeding failed; continuing startup.")
+    hub.bind_loop(asyncio.get_running_loop())
     start_scheduler()
+    # Resume scan jobs that were queued before a backend restart.
+    try:
+        with SessionLocal() as session:
+            queue_payloads(session)
+    except Exception:
+        logger.exception("Queued scan job recovery failed; continuing startup.")
     try:
         yield
     finally:
@@ -122,6 +133,12 @@ def create_application() -> FastAPI:
         openapi_tags=OPENAPI_TAGS,
         lifespan=lifespan,
     )
+
+    # FastAPI 0.165 lazy-includes APIRouters; websocket routes were not
+    # matched through _IncludedRouter in this version, so mount them
+    # directly on the app router (paths are unchanged).
+    for route in realtime_router.routes:
+        application.router.routes.append(route)
 
     # Request correlation runs inside CORS so error responses still get CORS headers.
     application.add_middleware(RequestContextMiddleware)

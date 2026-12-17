@@ -175,6 +175,18 @@ def run_ingestion(
             # Commit per batch: completed pages survive a later upstream failure.
             session.commit()
 
+            # Phase 19: publish newly inserted alerts to live dashboard
+            # subscribers. Best-effort; a hub failure never affects ingestion.
+            if inserted_alerts:
+                try:
+                    from app.services.realtime_hub import hub, serialize_alert
+
+                    for new_alert in inserted_alerts[:200]:
+                        hub.publish_sync(serialize_alert(new_alert))
+                except Exception:  # noqa: BLE001 - publishing is best-effort
+                    session.rollback()
+                    logger.warning("Realtime publication failed for an ingested batch.")
+
             # Phase 13: notify about newly inserted critical/high alerts.
             # Best-effort and isolated: a notification failure can never roll
             # back or stop ingestion (the batch is already committed).

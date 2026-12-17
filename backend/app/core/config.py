@@ -133,6 +133,12 @@ class Settings(BaseSettings):
     # read passively from the Windows ARP cache. Empty = unknown.
     kali_host: str = ""
     kali_mac: str = ""
+    # Security Testing Center (Phase 19): scan jobs run on the Kali VM over
+    # key-verified SSH (dedicated key, forced-command runner).
+    kali_ssh_username: str = "kali"
+    kali_ssh_private_key_path: str = ""
+    kali_ssh_known_hosts_file: str = ""
+    ai_scan_allowed_targets: str = ""
     host_metrics_enabled: bool = False
     host_metrics_ssh_username: str = "ir-metrics"
     host_metrics_ssh_private_key_path: str = ""

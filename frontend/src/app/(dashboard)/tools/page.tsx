@@ -208,6 +208,29 @@ async function ToolsDashboard() {
           );
         })}
       </div>
+      <section className="soc-panel mt-5 p-4" aria-labelledby="tools-hub-title">
+        <h3 id="tools-hub-title" className="text-sm font-semibold text-soc-text">More security operations</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[
+            ["Firewall & blocking", "/firewall"],
+            ["Response Center", "/response"],
+            ["Response History", "/response-history"],
+            ["Response Policies", "/policies"],
+            ["IP Whitelist", "/whitelist"],
+            ["Threat Intelligence", "/threat-intel"],
+            ["IP Investigation", "/ip-investigation"],
+            ["AI Attack Intelligence", "/ai-recommendations"],
+            ["Detection Rules", "/rules"],
+            ["System Health", "/system-health"],
+            ["Telegram", "/telegram"],
+            ["Audit Logs", "/audit-logs"],
+          ].map(([label, href]) => (
+            <Link key={href} href={href} className="btn btn-secondary">
+              {label}
+            </Link>
+          ))}
+        </div>
+      </section>
       <p className="mt-4 text-[11px] leading-5 text-soc-faint">
         Wazuh and UFW are probed live by FastAPI (Manager/Indexer APIs through the SSH tunnel; UFW via the restricted
         helper over key-verified SSH). Suricata and Nginx have no direct probe endpoint in this architecture, so their

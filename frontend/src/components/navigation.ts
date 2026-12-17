@@ -1,26 +1,14 @@
 import {
   Activity,
   AppWindow,
-  Bell,
   BellRing,
-  Blocks,
-  ClipboardList,
-  Crosshair,
-  Globe,
   FileBarChart2,
-  FileCode2,
-  Flame,
-  History,
+  FlaskConical,
   LayoutDashboard,
   Network,
-  Radar,
-  ScrollText,
-  Send,
   Settings,
   ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Zap,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,168 +25,75 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/**
+ * Consolidated SOC navigation (Phase 19): nine destinations. The richer
+ * specialist pages (firewall, policies, AI intelligence, rules, threat
+ * intel, telegram, audit logs, …) remain reachable by URL and from the
+ * Tools / Settings hubs — navigation is simplified, no functionality lost.
+ */
 export const navigationSections: NavSection[] = [
   {
-    label: "Operations",
+    label: "SOC",
     items: [
       {
         label: "Overview",
         href: "/overview",
-        description: "SOC posture and platform readiness",
+        description: "Central security overview",
         icon: LayoutDashboard,
       },
       {
         label: "Network Monitoring",
         href: "/network",
-        description: "Suricata IDS network events via Wazuh",
+        description: "Live traffic, Suricata and connections",
         icon: Network,
         requiredPermissions: ["alerts:read"],
       },
       {
-        label: "Web Security",
+        label: "Web Monitoring",
         href: "/web-security",
-        description: "Nginx HTTP attack detection via Wazuh",
+        description: "School portal web attacks via Nginx",
         icon: AppWindow,
         requiredPermissions: ["alerts:read"],
       },
       {
+        label: "Security Testing",
+        href: "/security-testing",
+        description: "Authorized ping, nmap, nikto and hydra tests",
+        icon: FlaskConical,
+        requiredPermissions: ["system:settings"],
+      },
+      {
         label: "Security Alerts",
         href: "/alerts",
-        description: "Wazuh and Suricata alert queue",
+        description: "Unified alert queue from all tools",
         icon: BellRing,
         requiredPermissions: ["alerts:read"],
       },
       {
-        label: "Wazuh",
-        href: "/wazuh",
-        description: "Manager, Indexer and live telemetry",
-        icon: Radar,
-        requiredPermissions: ["wazuh:read"],
-      },
-      {
         label: "Incidents",
         href: "/incidents",
-        description: "Investigation and response workflow",
+        description: "Correlated incidents and investigation",
         icon: ShieldAlert,
         requiredPermissions: ["incidents:read"],
       },
       {
-        label: "Notifications",
-        href: "/notifications",
-        description: "Security and system notification center",
-        icon: Bell,
+        label: "Security Tools",
+        href: "/tools",
+        description: "Tool status, firewall, rules and AI intelligence",
+        icon: Wrench,
+        requiredPermissions: ["wazuh:read"],
       },
       {
-        label: "Telegram Notifications",
-        href: "/telegram",
-        description: "Telegram channel status and test delivery",
-        icon: Send,
-      },
-      {
-        label: "IP Investigation",
-        href: "/ip-investigation",
-        description: "Observed telemetry for an address",
-        icon: Crosshair,
-        requiredPermissions: ["incidents:read"],
-      },
-      {
-        label: "Threat Intelligence",
-        href: "/threat-intel",
-        description: "Local and manual indicators",
-        icon: Globe,
-        requiredPermissions: ["incidents:read"],
-      },
-      {
-        label: "AI Attack Intelligence",
-        href: "/ai-recommendations",
-        description: "AI-discovered patterns and rule recommendations",
-        icon: Sparkles,
-        requiredPermissions: ["alerts:read"],
-      },
-      {
-        label: "Detection Rules",
-        href: "/rules",
-        description: "Suricata and Wazuh rule registry",
-        icon: FileCode2,
-        requiredPermissions: ["alerts:read"],
-      },
-      {
-        label: "Firewall",
-        href: "/firewall",
-        description: "Restricted UFW control plane",
-        icon: Flame,
-        requiredPermissions: ["firewall:read"],
-      },
-      {
-        label: "Response Center",
-        href: "/response",
-        description: "Automated response modes and approvals",
-        icon: Zap,
-        requiredPermissions: ["firewall:read"],
-      },
-      {
-        label: "Response History",
-        href: "/response-history",
-        description: "Every response decision and execution",
-        icon: History,
-        requiredPermissions: ["firewall:read"],
-      },
-    ],
-  },
-  {
-    label: "Governance",
-    items: [
-      {
-        label: "Response Policies",
-        href: "/policies",
-        description: "Response and escalation rules",
-        icon: ClipboardList,
-        requiredPermissions: ["policies:read"],
-      },
-      {
-        label: "IP Whitelist",
-        href: "/whitelist",
-        description: "Suppression entries that never authorize actions",
-        icon: ShieldCheck,
-        requiredPermissions: ["whitelist:read"],
-      },
-      {
-        label: "Reports & Analytics",
+        label: "Reports",
         href: "/reports",
-        description: "Operational and executive reporting",
+        description: "Reports and exports",
         icon: FileBarChart2,
         requiredPermissions: ["reports:read"],
       },
       {
-        label: "Audit Logs",
-        href: "/audit-logs",
-        description: "Immutable action history",
-        icon: ScrollText,
-        requiredPermissions: ["audit:read"],
-      },
-    ],
-  },
-  {
-    label: "Platform",
-    items: [
-      {
-        label: "Security Tools",
-        href: "/tools",
-        description: "Wazuh, Suricata, Nginx and UFW integrations",
-        icon: Blocks,
-        requiredPermissions: ["wazuh:read"],
-      },
-      {
-        label: "System Health",
-        href: "/system-health",
-        description: "API, database and integrations",
-        icon: Activity,
-        requiredPermissions: ["system:health"],
-      },
-      {
         label: "Settings",
         href: "/settings",
-        description: "Profile, theme and preferences",
+        description: "Profile, notifications and system configuration",
         icon: Settings,
       },
     ],
@@ -226,3 +121,5 @@ export function canSeeNavigationItem(
     permissions.includes(permission),
   );
 }
+
+export { Activity };
