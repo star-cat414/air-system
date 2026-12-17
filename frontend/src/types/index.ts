@@ -559,6 +559,18 @@ export interface DashboardResponseBucket {
   pending: number;
 }
 
+export interface DashboardSourceBucket {
+  bucket: string;
+  network: number;
+  web: number;
+  other: number;
+}
+
+export interface DashboardTopIp {
+  source_ip: string;
+  count: number;
+}
+
 export interface DashboardOverview {
   range_hours: number;
   generated_at: string;
@@ -577,6 +589,8 @@ export interface DashboardOverview {
   responses_simulated: number;
   pending_approvals: number;
   response_activity: DashboardResponseBucket[];
+  source_timeseries: DashboardSourceBucket[];
+  top_source_ips: DashboardTopIp[];
 }
 
 export interface AuditLogRecord {
@@ -827,9 +841,6 @@ export interface NotificationPreferences {
   response_approvals: boolean;
   response_executions: boolean;
   system_health: boolean;
-  email_enabled: boolean;
-  email_globally_configured: boolean;
-  email_globally_enabled: boolean;
 }
 
 export interface TelegramStatus {

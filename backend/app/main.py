@@ -16,6 +16,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.api.routes.realtime import router as realtime_router
+from app.services.latency_service import start_latency_worker, stop_latency_worker
 from app.services.realtime_hub import hub
 from app.services.security_testing.service import queue_payloads
 from app.services.wazuh_scheduler import start_scheduler, stop_scheduler
@@ -106,6 +107,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             logger.exception("Initial administrator seeding failed; continuing startup.")
     hub.bind_loop(asyncio.get_running_loop())
     start_scheduler()
+    start_latency_worker()
     # Resume scan jobs that were queued before a backend restart.
     try:
         with SessionLocal() as session:
@@ -115,6 +117,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await stop_latency_worker()
         await stop_scheduler()
         logger.info("Shutting down %s", settings.app_name)
 

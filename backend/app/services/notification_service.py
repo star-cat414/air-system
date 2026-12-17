@@ -10,9 +10,7 @@ Design invariants:
 * Failures never break the originating workflow: ``notify_safely`` wraps
   generation in a savepoint and swallows/logs errors.
 * Critical alerts are always delivered in-app; lower severities honour
-  per-user preferences. Email is opt-in per user *and* requires the global
-  SMTP gate; it is disabled by default and failures are bounded-retry,
-  logged, and never block ingestion.
+  per-user preferences.
 * Clicking a notification only navigates — generation performs no firewall
   or SSH operation and never alters Phase 9 response modes/approvals.
 """
@@ -21,10 +19,8 @@ from __future__ import annotations
 
 import logging
 import math
-import smtplib
 import uuid
 from datetime import UTC, datetime, timedelta
-from email.message import EmailMessage
 from typing import Any
 
 from sqlalchemy import ColumnExpressionArgument, func, select
@@ -47,7 +43,6 @@ from app.schemas.notifications import (
     NotificationRead,
     TelegramStatusRead,
     TelegramTestRead,
-    TestEmailRead,
 )
 from app.services.audit_service import record_audit
 
@@ -91,14 +86,10 @@ def get_preferences(session: Session, user: User) -> NotificationPreference:
 
 
 def preferences_read(session: Session, user: User, settings: Settings | None = None) -> NotificationPreferencesRead:
-    settings = settings or get_settings()
+    _ = settings  # retained for caller compatibility; delivery is in-app/Telegram only
     pref = session.get(NotificationPreference, user.id)
     if pref is None:
-        return NotificationPreferencesRead(
-            user_id=user.id,
-            email_globally_configured=settings.email_configured,
-            email_globally_enabled=settings.email_enabled,
-        )
+        return NotificationPreferencesRead(user_id=user.id)
     return NotificationPreferencesRead(
         user_id=user.id,
         alert_critical=pref.alert_critical,
@@ -107,9 +98,6 @@ def preferences_read(session: Session, user: User, settings: Settings | None = N
         response_approvals=pref.response_approvals,
         response_executions=pref.response_executions,
         system_health=pref.system_health,
-        email_enabled=pref.email_enabled,
-        email_globally_configured=settings.email_configured,
-        email_globally_enabled=settings.email_enabled,
     )
 
 
@@ -125,7 +113,7 @@ def update_preferences(
     changed: list[str] = []
     for field in (
         "alert_critical", "alert_high", "incident_events", "response_approvals",
-        "response_executions", "system_health", "email_enabled",
+        "response_executions", "system_health",
     ):
         value = getattr(payload, field)
         if value is not None and value != getattr(pref, field):
@@ -174,62 +162,6 @@ def _users_with_permission(session: Session, permission: Permission) -> list[Use
         user for user in users
         if permission in permissions_for_roles(role.name for role in user.roles)
     ]
-
-
-# --------------------------------------------------------------------------- #
-# Email (optional, disabled by default)
-# --------------------------------------------------------------------------- #
-
-
-def _deliver_email(settings: Settings, *, to: str, subject: str, body: str) -> bool:
-    """Bounded-retry SMTP delivery. Returns False on failure (never raises)."""
-    if not settings.email_configured:
-        return False
-    message = EmailMessage()
-    message["From"] = settings.smtp_from
-    message["To"] = to
-    message["Subject"] = subject
-    message.set_content(body)
-    for _attempt in range(max(1, settings.email_max_attempts)):
-        try:
-            with smtplib.SMTP(
-                settings.smtp_host, settings.smtp_port, timeout=settings.smtp_timeout_seconds
-            ) as client:
-                if settings.smtp_use_tls:
-                    client.starttls()
-                if settings.smtp_username:
-                    client.login(
-                        settings.smtp_username,
-                        settings.smtp_password.get_secret_value(),
-                    )
-                client.send_message(message)
-            return True
-        except (OSError, smtplib.SMTPException):
-            logger.warning("Notification email delivery attempt failed.")
-    return False
-
-
-def _maybe_send_email(
-    settings: Settings,
-    *,
-    user: User,
-    pref: NotificationPreference | None,
-    title: str,
-    description: str,
-    severity: str,
-    created_at: datetime,
-    related_entity_type: str | None,
-    related_entity_id: str | None,
-) -> None:
-    if not settings.email_configured or pref is None or not pref.email_enabled or not user.email:
-        return
-    body = (
-        f"{title}\n\nSeverity: {severity}\nWhen (UTC): {created_at.isoformat()}\n\n"
-        f"{description}\n"
-    )
-    if related_entity_type and related_entity_id:
-        body += f"\nRelated {related_entity_type}: {related_entity_id}\nOpen the SOC dashboard notification center for details.\n"
-    _deliver_email(settings, to=user.email, subject=f"[AIR-SOC] {title}", body=body)
 
 
 # --------------------------------------------------------------------------- #
@@ -509,18 +441,6 @@ def create_notifications(
             continue  # duplicate delivery — idempotency constraint won
         created.append((notification, user))
 
-    for notification, user in created:
-        _maybe_send_email(
-            settings,
-            user=user,
-            pref=prefs.get(user.id),
-            title=notification.title,
-            description=notification.description,
-            severity=notification.severity,
-            created_at=notification.created_at,
-            related_entity_type=notification.related_entity_type,
-            related_entity_id=notification.related_entity_id,
-        )
     return [item for item, _user in created]
 
 
@@ -939,40 +859,3 @@ def delete_notification(
         details={"event_type": event_type},
     )
     session.flush()
-
-
-def send_test_email(
-    session: Session,
-    *,
-    actor: User,
-    ip_address: str | None,
-    settings: Settings | None = None,
-) -> TestEmailRead:
-    settings = settings or get_settings()
-    if not settings.email_configured:
-        raise BusinessRuleError(
-            "Email notifications are not configured. An administrator must set "
-            "EMAIL_ENABLED=true with complete SMTP settings first."
-        )
-    sent = _deliver_email(
-        settings,
-        to=actor.email,
-        subject="[AIR-SOC] Test notification",
-        body=(
-            "This is a test message from the Automated Incident Response System.\n"
-            "No security event occurred; this only verifies SMTP delivery.\n"
-        ),
-    )
-    record_audit(
-        session,
-        action="notification.test_email_requested",
-        resource_type="notification",
-        resource_id=str(actor.id),
-        user_id=actor.id,
-        ip_address=ip_address,
-        details={"sent": sent, "recipient_configured": bool(actor.email)},
-    )
-    session.flush()
-    if not sent:
-        raise BusinessRuleError("The test email could not be delivered. Check SMTP settings.")
-    return TestEmailRead(sent=True, recipient=actor.email, attempts=settings.email_max_attempts)

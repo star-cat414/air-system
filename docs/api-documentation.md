@@ -114,9 +114,8 @@ No migration: Phase 12 is read-only aggregation over existing tables.
 | `PATCH /notifications/{id}/read` | own only | Mark read (foreign id → identical 404) |
 | `POST /notifications/read-all` | own only | Mark all read; audit-logged |
 | `DELETE /notifications/{id}` | own only | Delete; audit-logged |
-| `GET /notification-preferences` | authenticated (own) | Own preferences + `email_globally_configured`/`email_globally_enabled` booleans (no SMTP secrets ever returned) |
+| `GET /notification-preferences` | authenticated (own) | Own in-app notification preferences |
 | `PUT /notification-preferences` | authenticated (own) | Partial update; audit-logged |
-| `POST /notifications/test-email` | `system:settings` | Send test email to the admin's own address; 422 when email unconfigured/failing |
 
 ## Continuous synchronization (Phase 15)
 | Endpoint | Auth | Description |
@@ -132,6 +131,6 @@ for tunnel commands, backoff settings and troubleshooting.
 Generation events: `alert.new`/`alert.repeated_activity` (ingestion),
 `incident.created|assigned|severity_increased|contained|resolved|false_positive|status_changed`,
 `response.approval_required|approved|rejected|executed|failed|block_expired`,
-`system.health_failed` (verified ingestion failure only). Optional email is
-disabled unless `EMAIL_ENABLED=true` with SMTP settings in `backend/.env`
-(see `docs/project-summary.md`). Migration `d4a6b8c3e5f7`.
+`system.health_failed` (verified ingestion failure only). Notifications are
+delivered in-app; Telegram remains a separate optional channel. Migration
+`d4a6b8c3e5f7`; email delivery preference removed by `e52c8d6f4a91`.

@@ -70,10 +70,7 @@ async function SettingsDashboard({ user }: { user: CurrentUser }) {
           <h3 id="notifications-title" className="text-sm font-semibold text-soc-text">Notification preferences</h3>
         </div>
         <div className="mt-4">
-          <NotificationPreferences
-            initial={notificationPrefs}
-            canTestEmail={user.permissions.includes("system:settings")}
-          />
+          <NotificationPreferences initial={notificationPrefs} />
         </div>
       </section>
 

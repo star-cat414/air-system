@@ -8,6 +8,7 @@ import { Bell, ChevronDown, Clock, LogOut, Menu, Search, Settings, ShieldCheck, 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { findNavigationItem } from "@/components/navigation";
 import { notificationHref } from "@/lib/notification-links";
+import { useRealtimeEvents } from "@/lib/realtime-client";
 import { logout } from "@/services/auth";
 import type { CurrentUser, NotificationItem } from "@/types";
 
@@ -59,53 +60,9 @@ function getServerClockSnapshot(): number | null {
   return null;
 }
 
-/** Live WebSocket connection indicator (reconnects with backoff). */
+/** Live WebSocket connection indicator (shared single socket). */
 function LiveConnectionPill() {
-  const [state, setState] = useState<"connecting" | "live" | "offline">("connecting");
-
-  useEffect(() => {
-    let alive = true;
-    let socket: WebSocket | null = null;
-    let retryTimer: number | null = null;
-    let backoff = 1000;
-    const connect = () => {
-      if (!alive) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws/security-events`);
-      setState("connecting");
-      socket.onopen = () => {
-        if (!alive) return;
-        backoff = 1000;
-        setState("live");
-      };
-      socket.onmessage = () => {
-        if (alive) setState("live");
-      };
-      socket.onclose = () => {
-        if (!alive) return;
-        setState("offline");
-        retryTimer = window.setTimeout(connect, backoff);
-        backoff = Math.min(backoff * 2, 30000);
-      };
-      socket.onerror = () => {
-        try {
-          socket?.close();
-        } catch {
-          // already closing
-        }
-      };
-    };
-    connect();
-    return () => {
-      alive = false;
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
-      try {
-        socket?.close();
-      } catch {
-        // already closed
-      }
-    };
-  }, []);
+  const state = useRealtimeEvents(() => undefined);
 
   const styles = {
     live: "border-green-400/30 bg-green-500/10 text-green-600",

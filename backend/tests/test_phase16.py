@@ -502,7 +502,6 @@ def _correlation_settings(**overrides: Any) -> Settings:
         incident_correlation_severity_threshold=7,
         virustotal_enabled=False,
         telegram_enabled=False,
-        email_enabled=False,
     )
     values.update(overrides)
     return Settings(**values)

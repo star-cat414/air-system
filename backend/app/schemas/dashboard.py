@@ -30,6 +30,18 @@ class DashboardResponseBucket(ORMModel):
     pending: int = Field(ge=0)
 
 
+class DashboardSourceBucket(ORMModel):
+    bucket: datetime
+    network: int = Field(ge=0)
+    web: int = Field(ge=0)
+    other: int = Field(ge=0)
+
+
+class DashboardTopIp(ORMModel):
+    source_ip: str
+    count: int = Field(ge=0)
+
+
 class DashboardOverviewRead(ORMModel):
     range_hours: float
     generated_at: datetime
@@ -48,6 +60,8 @@ class DashboardOverviewRead(ORMModel):
     responses_simulated: int = Field(ge=0)
     pending_approvals: int = Field(ge=0)
     response_activity: list[DashboardResponseBucket] = Field(default_factory=list)
+    source_timeseries: list[DashboardSourceBucket] = Field(default_factory=list)
+    top_source_ips: list[DashboardTopIp] = Field(default_factory=list)
 
 
 class AuditLogRead(ORMModel):

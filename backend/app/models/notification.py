@@ -33,7 +33,7 @@ from app.models.base import utc_now
 if TYPE_CHECKING:
     from app.models.user import User
 
-CATEGORIES = ("alert", "incident", "response", "system")
+CATEGORIES = ("alert", "incident", "response", "system", "latency")
 SEVERITIES = ("critical", "high", "medium", "low", "informational")
 
 
@@ -41,7 +41,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "category IN ('alert', 'incident', 'response', 'system')",
+            "category IN ('alert', 'incident', 'response', 'system', 'latency')",
             name="category_valid",
         ),
         CheckConstraint(
@@ -92,9 +92,7 @@ class NotificationPreference(Base):
     """Per-user delivery preferences. Separate from global response policies.
 
     Critical alerts are always delivered in-app regardless of the
-    ``alert_critical`` flag (the flag defaults on and documents intent);
-    email is only ever sent when both the global SMTP gate and the user's
-    own ``email_enabled`` preference allow it.
+    ``alert_critical`` flag (the flag defaults on and documents intent).
     """
 
     __tablename__ = "notification_preferences"
@@ -121,9 +119,6 @@ class NotificationPreference(Base):
     )
     system_health: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
-    )
-    email_enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("false")
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -1,39 +1,31 @@
 import { formatTimestamp } from "@/lib/format";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import {
   Activity,
   Ban,
   BellRing,
-  Flame,
   Radar,
   ShieldAlert,
-  Zap,
 } from "lucide-react";
 
-import {
-  BackendHealthPanel,
-  BackendHealthSkeleton,
-} from "@/components/backend-health-panel";
-import { SeverityBadge } from "@/components/badges";
-import {
-  AlertsTrendChart,
-  CategoryBarChart,
-  IncidentStatusDonut,
-  ResponseActivityChart,
-  SeverityDonut,
-} from "@/components/charts";
 import { ChartCard } from "@/components/chart-card";
-import { PageHeader } from "@/components/page-header";
-import { StatCard } from "@/components/stat-card";
+import {
+  CategoryBarChart,
+  NetworkTrafficOverviewChart,
+  SecurityActivityChart,
+  SeverityDonut,
+  type OverviewTrafficPoint,
+} from "@/components/charts";
 import { ErrorState, TableSkeleton } from "@/components/state-panels";
+import { OverviewLiveShell } from "@/components/overview-live-shell";
+import { SecurityStatCard } from "@/components/security-stat-card";
 import { requirePermission } from "@/lib/auth";
 import { listStoredAlerts } from "@/services/alerts";
-import { isoHoursAgo } from "@/lib/time-range";
 import { getDashboardOverview } from "@/services/dashboard";
-import { listIncidents } from "@/services/incidents";
-import { getLiveSnapshot } from "@/services/network";
+import { getFirewallHealth } from "@/services/firewall";
+import { getLatencyOverview, getLiveSnapshot, getTimeseries } from "@/services/network";
+import { getSystemHealth } from "@/services/system";
 import { getWazuhHealth } from "@/services/wazuh";
 import type { DashboardOverview } from "@/types";
 
@@ -48,14 +40,10 @@ const RANGES = [
   { hours: 1, label: "Last 1 hour" },
   { hours: 24, label: "Last 24 hours" },
   { hours: 168, label: "Last 7 days" },
-  { hours: 720, label: "Last 30 days" },
-  { hours: 8760, label: "All time" },
 ] as const;
 
 function trendFor(overview: DashboardOverview) {
-  if (overview.alerts_trend_pct === null) {
-    return null;
-  }
+  if (overview.alerts_trend_pct === null) return null;
   return {
     value: `${Math.abs(overview.alerts_trend_pct)}%`,
     direction:
@@ -64,26 +52,51 @@ function trendFor(overview: DashboardOverview) {
         : overview.alerts_trend_pct < 0
           ? ("down" as const)
           : ("flat" as const),
-    label: "vs previous period (more events is worse)",
+    label: "vs previous period",
   };
 }
 
+function trafficPointsFromSeries(
+  live: Awaited<ReturnType<typeof getLiveSnapshot>>,
+  timeseries: Awaited<ReturnType<typeof getTimeseries>>,
+): OverviewTrafficPoint[] {
+  void timeseries;
+  if (!live?.interfaces.length) return [];
+  const primary =
+    live.interfaces.find((iface) => iface.name !== "lo" && iface.ipv4) ??
+    live.interfaces.find((iface) => iface.name !== "lo") ??
+    live.interfaces[0];
+  if (!primary || !live?.sampled_at) {
+    // Snapshot counters are cumulative; do not fabricate a historical series
+    // from one reading. The live Network Center owns the rolling chart.
+    return [];
+  }
+  return [
+    {
+      bucket: live.sampled_at,
+      inbound: primary.rx_mbps,
+      outbound: primary.tx_mbps,
+    },
+  ];
+}
+
 async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
-  const rangeStart = isoHoursAgo(rangeHours);
-  const [overview, recentAlerts, recentIncidents, rangeAlerts, wazuhHealth, live] = await Promise.all([
-    getDashboardOverview(rangeHours),
-    listStoredAlerts({ page: 1, page_size: 6, sort_by: "alert_timestamp", sort_order: "desc" }),
-    listIncidents({ page: 1, page_size: 6, sort_by: "created_at", sort_order: "desc" }),
-    listStoredAlerts({
-      start_time: rangeStart,
-      page: 1,
-      page_size: 100,
-      sort_by: "alert_timestamp",
-      sort_order: "desc",
-    }),
-    getWazuhHealth(),
-    getLiveSnapshot(),
-  ]);
+  const [overview, recentAlerts, latency, live, wazuhHealth, systemHealth, firewallHealth, trafficSeries] =
+    await Promise.all([
+      getDashboardOverview(rangeHours),
+      listStoredAlerts({
+        page: 1,
+        page_size: 8,
+        sort_by: "alert_timestamp",
+        sort_order: "desc",
+      }),
+      getLatencyOverview(rangeHours),
+      getLiveSnapshot(),
+      getWazuhHealth(),
+      getSystemHealth(),
+      getFirewallHealth(),
+      getTimeseries(rangeHours),
+    ]);
 
   if (!overview) {
     return (
@@ -105,266 +118,106 @@ async function OverviewDashboard({ rangeHours }: { rangeHours: number }) {
     overview.categories.find((entry) => entry.category === label)?.count ?? 0;
   const networkEvents = categoryCount("Suricata");
   const webEvents = categoryCount("Nginx / Web") + categoryCount("Web Attacks");
-  const networkVsWeb = [
-    { category: "Suricata (network)", count: networkEvents },
-    { category: "Nginx / web", count: webEvents },
-  ].filter((entry) => entry.count > 0);
-
-  const ipCounts = new Map<string, number>();
-  for (const item of rangeAlerts?.items ?? []) {
-    if (item.source_ip) ipCounts.set(item.source_ip, (ipCounts.get(item.source_ip) ?? 0) + 1);
-  }
-  const topAttackerIps = [...ipCounts.entries()]
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  const systemStatus = !wazuhHealth
-    ? {
-        value: "Unknown",
-        tone: "amber" as const,
-        note: "Wazuh health probe unavailable — see System Health",
-      }
-    : wazuhHealth.status === "ok"
-      ? {
-          value: "Operational",
-          tone: "green" as const,
-          note: "Wazuh connected · database reachable",
-        }
-      : {
-          value: "Degraded",
-          tone: "orange" as const,
-          note: "One or more integrations need attention — see System Health",
-        };
-
-  const primaryIface =
-    live?.interfaces.find((iface) => iface.name !== "lo" && iface.ipv4) ??
-    live?.interfaces.find((iface) => iface.name !== "lo") ??
-    live?.interfaces[0] ??
-    null;
-  const downMbps = primaryIface?.rx_mbps;
-  const upMbps = primaryIface?.tx_mbps;
-  const trafficValue =
-    downMbps == null && upMbps == null
-      ? "N/A"
-      : `${downMbps ?? 0} ↓ · ${upMbps ?? 0} ↑ Mbps`;
-  const suricataStatus = live?.last_events?.suricata
-    ? "Receiving"
-    : "Not Connected";
-  const nginxStatus = live?.last_events?.nginx ? "Receiving" : "Not Connected";
+  const topAttackerIps = (overview.top_source_ips ?? []).map((entry) => ({
+    category: entry.source_ip,
+    count: entry.count,
+  }));
+  const sourceSeries = (overview.source_timeseries ?? []).map((point) => ({
+    bucket: point.bucket,
+    network: point.network,
+    web: point.web,
+    other: point.other,
+  }));
+  const trafficPoints = trafficPointsFromSeries(live, trafficSeries);
+  const lastUpdated = formatTimestamp(overview.generated_at);
 
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center gap-2" aria-label="Time range">
-        {RANGES.map((range) => (
-          <Link
-            key={range.hours}
-            href={`/overview?range=${range.hours}`}
-            aria-current={range.hours === rangeHours ? "true" : undefined}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-              range.hours === rangeHours
-                ? "border-soc-accent/40 bg-gradient-to-r from-blue-500/20 to-violet-500/20 text-soc-text"
-                : "border-soc-line bg-soc-panel text-soc-muted hover:border-soc-line-strong hover:text-soc-text"
-            }`}
-          >
-            {range.label}
-          </Link>
-        ))}
-        <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-soc-faint">
-          Updated {formatTimestamp(overview.generated_at)} UTC · real DB data
-        </span>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total network events"
-          value={String(networkEvents)}
-          note="Suricata-classified in selected range"
-          icon={Radar}
-          tone="cyan"
-        />
-        <StatCard
-          label="Total web events"
-          value={String(webEvents)}
-          note="Nginx / web-classified in selected range"
-          icon={Activity}
-          tone="violet"
-        />
-        <StatCard
-          label="Total security events"
-          value={String(overview.alerts_total)}
-          note={`In selected range · ${overview.alerts_previous_total} in previous period`}
-          icon={BellRing}
-          tone="blue"
-          trend={trendFor(overview)}
-        />
-        <StatCard
-          label="Critical incidents"
-          value={String(severityCounts.critical)}
-          note={`${overview.incidents_active} active incidents · ${overview.incidents_total} total`}
-          icon={ShieldAlert}
-          tone="red"
-        />
-        <StatCard
-          label="Blocked connections"
-          value={String(overview.blocked_ips_active)}
-          note="Active project-managed firewall blocks"
-          icon={Ban}
-          tone="amber"
-        />
-        <StatCard
-          label="Current network traffic"
-          value={trafficValue}
-          note={primaryIface ? `${primaryIface.name} · live counter deltas` : "Live counters unavailable"}
-          icon={Flame}
-          tone="orange"
-        />
-        <StatCard
-          label="Wazuh agent status"
-          value={systemStatus.value}
-          note={systemStatus.note}
-          icon={Activity}
-          tone={systemStatus.tone}
-        />
-        <StatCard
-          label="Suricata status"
-          value={suricataStatus}
-          note={live?.last_events?.suricata ? `Last event ${formatTimestamp(live.last_events.suricata)}` : "No stored Suricata events yet"}
-          icon={Radar}
-          tone={suricataStatus === "Receiving" ? "green" : "amber"}
-        />
-        <StatCard
-          label="Nginx status"
-          value={nginxStatus}
-          note={live?.last_events?.nginx ? `Last event ${formatTimestamp(live.last_events.nginx)}` : "No stored Nginx events yet"}
-          icon={Activity}
-          tone={nginxStatus === "Receiving" ? "green" : "amber"}
-        />
-        <StatCard
-          label="Automated responses"
-          value={String(overview.responses_succeeded)}
-          note={`${overview.responses_simulated} simulated · ${overview.responses_failed} failed in range`}
-          icon={Zap}
-          tone="green"
-        />
-      </div>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,0.9fr)]">
-        <ChartCard
-          title="Security alerts over time"
-          subtitle={`${
-            rangeHours <= 1
-              ? "15-minute"
-              : rangeHours <= 48
-                ? "Hourly"
-                : "Daily"
-          } buckets · stacked by severity`}
-        >
-          <AlertsTrendChart data={overview.timeseries} />
-        </ChartCard>
-        <ChartCard title="Alert severity distribution" subtitle="Selected range">
-          <SeverityDonut counts={severityCounts} />
-        </ChartCard>
-      </div>
-
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <ChartCard title="Top attacking IP addresses" subtitle="Source IPs in the latest 100 alerts of the selected range">
-          <CategoryBarChart data={topAttackerIps} />
-        </ChartCard>
-        <ChartCard title="Network vs web events" subtitle="Suricata-classified vs Nginx/web-classified alerts in range">
-          <CategoryBarChart data={networkVsWeb} />
-        </ChartCard>
-        <ChartCard title="Incident status" subtitle={`${overview.incidents_total} incidents total`}>
-          <IncidentStatusDonut counts={overview.incident_status_counts} />
-        </ChartCard>
-        <ChartCard title="Blocked vs allowed activity" subtitle="Firewall allows are static lab rules; blocks are project-managed">
-          <CategoryBarChart
-            data={[
-              { category: "Blocked IPs (active)", count: overview.blocked_ips_active },
-              { category: "Simulated blocks", count: overview.responses_simulated },
-              { category: "Failed responses", count: overview.responses_failed },
-            ].filter((entry) => entry.count > 0)}
-          />
-        </ChartCard>
-        <ChartCard title="Automated response activity" subtitle="Block/unblock executions in range">
-          <ResponseActivityChart data={overview.response_activity} />
-        </ChartCard>
-      </div>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <section className="soc-panel overflow-hidden" aria-labelledby="recent-alerts-title">
-          <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
-            <BellRing className="size-4 text-soc-accent" aria-hidden="true" />
-            <h3 id="recent-alerts-title" className="text-sm font-semibold text-soc-text">Recent alerts</h3>
-            <Link href="/alerts" className="ml-auto text-[11px] text-soc-accent hover:text-soc-text">
-              Open alerts →
-            </Link>
-          </div>
-          {!recentAlerts || recentAlerts.items.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-soc-faint">
-              {recentAlerts ? "No alerts stored yet." : "Recent alerts are unavailable."}
-            </p>
-          ) : (
-            <ul className="divide-y divide-soc-line/70">
-              {recentAlerts.items.map((alert) => (
-                <li key={alert.id} className="flex items-center gap-3 px-4 py-3">
-                  <SeverityBadge severity={alert.severity} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-soc-text" title={alert.rule_description}>
-                      {alert.rule_description}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[9px] text-soc-faint">
-                      {alert.source_ip ?? "—"} · {formatTimestamp(alert.alert_timestamp)}
-                    </p>
+    <OverviewLiveShell
+      lastUpdated={lastUpdated}
+      ranges={RANGES}
+      rangeHours={rangeHours}
+      latency={latency}
+      recentAlerts={recentAlerts?.items ?? []}
+      health={systemHealth}
+      wazuh={wazuhHealth}
+      firewall={firewallHealth}
+      live={live}
+      stats={(
+                <section aria-labelledby="overview-stats-title" className="mt-5">
+                  <h3 id="overview-stats-title" className="sr-only">Key security statistics</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+                    <SecurityStatCard
+                      label="Total Security Events"
+                      value={String(overview.alerts_total)}
+                      note={`${overview.alerts_previous_total.toLocaleString()} in previous period`}
+                      icon={BellRing}
+                      tone="blue"
+                      href="/alerts"
+                      trend={trendFor(overview)}
+                    />
+                    <SecurityStatCard
+                      label="Critical Alerts"
+                      value={String(severityCounts.critical)}
+                      note="Highest severity requiring review"
+                      icon={ShieldAlert}
+                      tone="red"
+                      href="/alerts?severity=critical"
+                    />
+                    <SecurityStatCard
+                      label="Network Threats"
+                      value={String(networkEvents)}
+                      note="Suricata-classified events"
+                      icon={Radar}
+                      tone="cyan"
+                      href="/network"
+                    />
+                    <SecurityStatCard
+                      label="Web Attacks"
+                      value={String(webEvents)}
+                      note="Nginx and web-classified events"
+                      icon={Activity}
+                      tone="violet"
+                      href="/web-security"
+                    />
+                    <SecurityStatCard
+                      label="Blocked Connections"
+                      value={String(overview.blocked_ips_active)}
+                      note="Active project-managed blocks"
+                      icon={Ban}
+                      tone="amber"
+                      href="/firewall"
+                    />
+                    <SecurityStatCard
+                      label="Active Incidents"
+                      value={String(overview.incidents_active)}
+                      note={`${overview.incidents_total.toLocaleString()} total incidents`}
+                      icon={ShieldAlert}
+                      tone="orange"
+                      href="/incidents"
+                    />
                   </div>
-                  <Link href={`/alerts?alert=${alert.id}`} className="btn btn-secondary shrink-0">
-                    Inspect
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="soc-panel overflow-hidden" aria-labelledby="recent-incidents-title">
-          <div className="flex items-center gap-2 border-b border-soc-line px-4 py-3">
-            <ShieldAlert className="size-4 text-soc-accent" aria-hidden="true" />
-            <h3 id="recent-incidents-title" className="text-sm font-semibold text-soc-text">Recent incidents</h3>
-            <Link href="/incidents" className="ml-auto text-[11px] text-soc-accent hover:text-soc-text">
-              Open incidents →
-            </Link>
-          </div>
-          {!recentIncidents || recentIncidents.items.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-soc-faint">
-              {recentIncidents ? "No incidents created yet." : "Recent incidents are unavailable."}
-            </p>
-          ) : (
-            <ul className="divide-y divide-soc-line/70">
-              {recentIncidents.items.map((incident) => (
-                <li key={incident.id} className="flex items-center gap-3 px-4 py-3">
-                  <SeverityBadge severity={incident.severity as never} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-soc-text" title={incident.title}>
-                      {incident.incident_number} · {incident.title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[9px] text-soc-faint">
-                      {incident.status} · {formatTimestamp(incident.created_at)}
-                    </p>
+                </section>
+      )}
+      analytics={(
+                <section aria-labelledby="overview-analytics-title" className="mt-5">
+                  <h3 id="overview-analytics-title" className="sr-only">Security activity analytics</h3>
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    <ChartCard title="Security Events Over Time" subtitle="Network and web events in the selected range">
+                      <SecurityActivityChart data={sourceSeries} />
+                    </ChartCard>
+                    <ChartCard title="Attack Severity Distribution" subtitle="Correlated alert severity in the selected range">
+                      <SeverityDonut counts={severityCounts} />
+                    </ChartCard>
+                    <ChartCard title="Network Traffic Overview" subtitle="Current counter rates from the Ubuntu interface">
+                      <NetworkTrafficOverviewChart data={trafficPoints} />
+                    </ChartCard>
+                    <ChartCard title="Top Attacking IP Addresses" subtitle="Most frequently observed source IPs in range">
+                      <CategoryBarChart data={topAttackerIps} />
+                    </ChartCard>
                   </div>
-                  <Link href={`/incidents/${incident.id}`} className="btn btn-secondary shrink-0">
-                    Open
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <div className="mt-5">
-        <BackendHealthPanel />
-      </div>
-    </>
+                </section>
+      )}
+    />
   );
 }
 
@@ -375,23 +228,12 @@ export default async function OverviewPage({
 }) {
   await requirePermission("alerts:read");
   const params = await searchParams;
-  const rawRange = typeof params.range === "string" ? Number.parseFloat(params.range) : 168;
-  const rangeHours = [0.25, 1, 24, 168, 720, 8760].includes(rawRange) ? rawRange : 168;
+  const rawRange = typeof params.range === "string" ? Number.parseFloat(params.range) : 24;
+  const rangeHours = [0.25, 1, 24, 168].includes(rawRange) ? rawRange : 24;
 
   return (
-    <>
-      <PageHeader
-        eyebrow="SOC console"
-        title="Security Overview"
-        description="Live posture: network and web events, incidents, blocks and response activity."
-        badge="Real backend data"
-      />
-      <Suspense fallback={<TableSkeleton rows={6} />}>
-        <OverviewDashboard rangeHours={rangeHours} />
-      </Suspense>
-      <Suspense fallback={<BackendHealthSkeleton />}>
-        <span className="hidden" aria-hidden="true" />
-      </Suspense>
-    </>
+    <Suspense fallback={<TableSkeleton rows={8} />}>
+      <OverviewDashboard rangeHours={rangeHours} />
+    </Suspense>
   );
 }

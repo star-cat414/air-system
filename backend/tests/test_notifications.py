@@ -229,8 +229,9 @@ def test_preferences_filtering_and_critical_always_visible(
     prefs = api.get("/api/notification-preferences", headers=headers)
     assert prefs.status_code == 200
     assert prefs.json()["alert_high"] is True
-    assert prefs.json()["email_enabled"] is False
-    assert prefs.json()["email_globally_configured"] is False
+    assert "email_enabled" not in prefs.json()
+    assert "email_globally_configured" not in prefs.json()
+    assert "email_globally_enabled" not in prefs.json()
 
     updated = api.put(
         "/api/notification-preferences", headers=headers, json={"alert_high": False}
@@ -312,83 +313,42 @@ def test_response_and_system_notifications_and_storm_cap(
     assert len(viewer_alerts) == 2
 
 
-def test_email_disabled_by_default_and_failure_isolated(
-    api: TestClient, db_session: Session, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+def test_email_delivery_feature_is_removed(
+    api: TestClient, db_session: Session, users: dict[str, User]
 ) -> None:
-    from app.core.config import get_settings
-
-    base = get_settings()
-    settings = base.model_copy(update={"email_enabled": False, "smtp_host": "", "smtp_from": ""})
-    assert settings.email_enabled is False
-    assert settings.email_configured is False
-
-    calls: list[str] = []
-
-    def fake_deliver(_settings: Settings, *, to: str, subject: str, body: str) -> bool:
-        calls.append(to)
-        return False
-
-    monkeypatch.setattr(notification_service, "_deliver_email", fake_deliver)
-
     analyst = users["analyst"]
-    api.put(
+    headers = auth_header(analyst)
+
+    # The delivery endpoint and service entry points no longer exist. The
+    # path still matches /notifications/{notification_id} for other verbs,
+    # so POST correctly reports method-not-allowed.
+    assert api.post("/api/notifications/test-email", headers=headers, json={}).status_code == 405
+    assert not hasattr(notification_service, "_deliver_email")
+    assert not hasattr(notification_service, "_maybe_send_email")
+    assert not hasattr(notification_service, "send_test_email")
+
+    # Legacy preference payloads are rejected by the strict input schema,
+    # while the remaining in-app notification creation still works.
+    assert api.put(
         "/api/notification-preferences",
-        headers=auth_header(analyst),
+        headers=headers,
         json={"email_enabled": True},
-    )
-    db_session.flush()
+    ).status_code == 422
 
-    # Global gate off: no delivery attempt at all, in-app record still created.
     notification_service.notify_safely(
         db_session,
-        settings=settings,
         event_type="alert.new",
         category="alert",
         severity="critical",
-        title="Email gate test",
-        description="global email disabled",
-        dedupe_key="email-gate:1",
+        title="In-app delivery remains",
+        description="email delivery removed",
+        dedupe_key="no-email-delivery:1",
         related_entity_type="alert",
-        related_entity_id="email-gate-1",
+        related_entity_id="no-email-delivery-1",
         recipient_ids=[analyst.id],
     )
     db_session.flush()
-    assert calls == []
-    assert any(n.dedupe_key == "email-gate:1" for n in notifications_for(db_session, analyst))
-
-    # Global gate on + user opt-in: delivery attempted; failure must not raise
-    # and must not remove the in-app notification.
-    enabled = base.model_copy(
-        update={
-            "email_enabled": True,
-            "smtp_host": "127.0.0.1",
-            "smtp_port": 2525,
-            "smtp_from": "soc@example.com",
-        }
-    )
-    assert enabled.email_configured is True
-    notification_service.notify_safely(
-        db_session,
-        settings=enabled,
-        event_type="alert.new",
-        category="alert",
-        severity="critical",
-        title="Email failure test",
-        description="smtp will fail",
-        dedupe_key="email-fail:1",
-        related_entity_type="alert",
-        related_entity_id="email-fail-1",
-        recipient_ids=[analyst.id],
-    )
-    db_session.flush()
-    assert calls == [analyst.email]
-    assert any(n.dedupe_key == "email-fail:1" for n in notifications_for(db_session, analyst))
-
-    # Test-email workflow is admin-only and refuses when unconfigured.
-    assert api.post("/api/notifications/test-email", headers=auth_header(users["analyst"])).status_code == 403
-    monkeypatch.setattr(notification_service, "get_settings", lambda: settings)
-    refused = api.post("/api/notifications/test-email", headers=auth_header(users["administrator"]))
-    assert refused.status_code == 422
+    assert any(n.dedupe_key == "no-email-delivery:1" for n in notifications_for(db_session, analyst))
 
 
 def test_notification_failure_never_breaks_ingestion_hook(

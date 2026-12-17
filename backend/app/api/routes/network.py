@@ -15,7 +15,8 @@ from app.api.dependencies.permissions import require_permissions
 from app.core.permissions import Permission
 from app.db.session import get_db
 from app.models.user import User
-from app.services import network_service
+from app.schemas.latency import LatencyOverview
+from app.services import latency_service, network_service
 
 router = APIRouter(prefix="/network", tags=["network-monitoring"])
 
@@ -26,6 +27,26 @@ def live_snapshot(
     _: User = Depends(require_permissions(Permission.ALERTS_READ)),
 ) -> dict:
     return network_service.get_live_snapshot(session)
+
+
+@router.get("/latency", response_model=LatencyOverview, summary="Live + historical response-time overview")
+def latency_overview(
+    hours: float = Query(default=168, ge=0.01, le=8760),
+    session: Session = Depends(get_db),
+    _: User = Depends(require_permissions(Permission.ALERTS_READ)),
+) -> LatencyOverview:
+    return latency_service.get_overview(session, hours=hours)
+
+
+@router.get("/latency/history", summary="Raw latency measurement history")
+def latency_history(
+    hours: float = Query(default=24, ge=0.01, le=8760),
+    target_key: str | None = Query(default=None, max_length=64),
+    limit: int = Query(default=500, ge=1, le=2000),
+    session: Session = Depends(get_db),
+    _: User = Depends(require_permissions(Permission.ALERTS_READ)),
+) -> list[dict]:
+    return latency_service.get_history(session, hours=hours, target_key=target_key, limit=limit)
 
 
 @router.get("/talkers", summary="Top talkers by observed security events")

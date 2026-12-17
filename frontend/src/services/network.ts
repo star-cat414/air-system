@@ -120,3 +120,68 @@ export async function getProtocols(hours: number): Promise<ProtocolBucket[] | nu
 export async function getTimeseries(hours: number): Promise<NetworkSeriesPoint[] | null> {
   return read<NetworkSeriesPoint[]>(`/api/network/timeseries?hours=${hours}`);
 }
+
+export interface LatencyPoint {
+  measured_at: string;
+  response_ms: number | null;
+  avg_ms: number | null;
+  min_ms: number | null;
+  max_ms: number | null;
+  packet_loss_pct: number | null;
+  ttfb_ms: number | null;
+  http_status_code: number | null;
+  available: boolean;
+}
+
+export interface LatencyTarget {
+  target_key: string;
+  target: string;
+  probe_type: string;
+  available: boolean;
+  response_ms: number | null;
+  avg_ms: number | null;
+  min_ms: number | null;
+  max_ms: number | null;
+  packet_loss_pct: number | null;
+  http_status_code: number | null;
+  ttfb_ms: number | null;
+  dns_ms: number | null;
+  connect_ms: number | null;
+  tls_ms: number | null;
+  error: string | null;
+  measured_at: string | null;
+  status: string;
+}
+
+export interface LatencySummary {
+  target_key: string;
+  target: string;
+  probe_type: string;
+  samples: number;
+  availability_pct: number | null;
+  avg_response_ms: number | null;
+  min_response_ms: number | null;
+  max_response_ms: number | null;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  current_status: string;
+}
+
+export interface LatencyOverviewData {
+  generated_at: string;
+  interval_seconds: number;
+  worker_status: string;
+  worker_last_run_at: string | null;
+  targets: LatencyTarget[];
+  summaries: LatencySummary[];
+  series: Record<string, LatencyPoint[]>;
+  series_meta: {
+    slow_threshold_ms: number;
+    critical_threshold_ms: number;
+    range_hours: number;
+  };
+}
+
+export async function getLatencyOverview(hours: number): Promise<LatencyOverviewData | null> {
+  return read<LatencyOverviewData>(`/api/network/latency?hours=${hours}`);
+}

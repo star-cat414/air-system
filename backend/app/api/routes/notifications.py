@@ -25,7 +25,6 @@ from app.schemas.notifications import (
     ReadAllRead,
     TelegramStatusRead,
     TelegramTestRead,
-    TestEmailRead,
     UnreadCountRead,
 )
 from app.services import notification_service
@@ -123,19 +122,6 @@ def update_preferences(
 ) -> NotificationPreferencesRead:
     result = notification_service.update_preferences(
         session, actor=user, payload=payload, ip_address=safe_client_ip(request)
-    )
-    session.commit()
-    return result
-
-
-@router.post("/notifications/test-email", response_model=TestEmailRead, summary="Send a test email (admin)")
-def send_test_email(
-    request: Request,
-    session: Session = Depends(get_db),
-    user: User = Depends(require_permissions(Permission.SYSTEM_SETTINGS_MANAGE)),
-) -> TestEmailRead:
-    result = notification_service.send_test_email(
-        session, actor=user, ip_address=safe_client_ip(request)
     )
     session.commit()
     return result

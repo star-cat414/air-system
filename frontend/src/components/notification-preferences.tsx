@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
-import { TestEmailButton } from "@/components/notification-panels";
 import type { NotificationPreferences as Preferences } from "@/types";
 
 type PreferenceKey =
@@ -12,8 +11,7 @@ type PreferenceKey =
   | "incident_events"
   | "response_approvals"
   | "response_executions"
-  | "system_health"
-  | "email_enabled";
+  | "system_health";
 
 const OPTIONS: Array<{ key: PreferenceKey; label: string; hint: string }> = [
   { key: "alert_critical", label: "Critical alerts", hint: "Critical alerts always remain visible in the notification center" },
@@ -22,7 +20,6 @@ const OPTIONS: Array<{ key: PreferenceKey; label: string; hint: string }> = [
   { key: "response_approvals", label: "Response approvals", hint: "Approval required, approved and rejected decisions" },
   { key: "response_executions", label: "Response executions", hint: "Executed, failed and expired automated actions" },
   { key: "system_health", label: "System health", hint: "Verified integration failures (e.g. Wazuh ingestion runs)" },
-  { key: "email_enabled", label: "Email delivery", hint: "Also send notifications to your account email (only when SMTP is configured by an administrator)" },
 ];
 
 function readCookie(name: string): string | undefined {
@@ -40,10 +37,8 @@ function readCookie(name: string): string | undefined {
  */
 export function NotificationPreferences({
   initial,
-  canTestEmail = false,
 }: {
   initial: Preferences | null;
-  canTestEmail?: boolean;
 }) {
   const [prefs, setPrefs] = useState<Preferences | null>(initial);
   const [saving, setSaving] = useState(false);
@@ -103,16 +98,11 @@ export function NotificationPreferences({
           </span>
         </label>
       ))}
-      <p className="text-[10px] leading-4 text-soc-faint" role="status">
-        Email delivery:{" "}
-        {prefs.email_globally_configured
-          ? "SMTP is configured by an administrator."
-          : prefs.email_globally_enabled
-            ? "enabled globally but SMTP settings are incomplete."
-            : "not configured (in-app notifications work fully)."}
-        {message ? ` ${message}` : ""}
-      </p>
-      {canTestEmail ? <TestEmailButton /> : null}
+      {message ? (
+        <p className="text-[10px] leading-4 text-soc-faint" role="status">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

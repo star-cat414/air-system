@@ -150,20 +150,6 @@ class Settings(BaseSettings):
     response_default_block_seconds: int = Field(default=900, ge=60, le=86_400)
     response_expiration_poll_seconds: int = Field(default=60, ge=10, le=3600)
 
-    # Optional email notifications (Phase 13). Disabled by default; an
-    # administrator must explicitly enable it and provide complete SMTP
-    # settings in .env. Credentials stay server-side and are never exposed
-    # through the API. In-app notifications work fully without email.
-    email_enabled: bool = False
-    smtp_host: str = ""
-    smtp_port: int = Field(default=587, ge=1, le=65535)
-    smtp_username: str = ""
-    smtp_password: SecretStr = SecretStr("")
-    smtp_from: str = ""
-    smtp_use_tls: bool = True
-    smtp_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
-    email_max_attempts: int = Field(default=2, ge=1, le=5)
-
     # VirusTotal IP reputation (Phase 16). Disabled by default: no outbound
     # request is ever made unless VIRUSTOTAL_ENABLED is true *and* an API key
     # is configured. The key is backend-only and never serialized.
@@ -190,6 +176,22 @@ class Settings(BaseSettings):
     incident_correlation_window_seconds: int = Field(default=3600, ge=60, le=86_400)
     incident_correlation_min_alerts: int = Field(default=3, ge=2, le=1000)
     incident_correlation_severity_threshold: int = Field(default=7, ge=0, le=15)
+
+    # Response-time / latency monitoring (Phase 20). Real ICMP + HTTP
+    # probes executed by a background worker; results persist in
+    # latency_measurements and publish over the realtime hub.
+    latency_monitoring_enabled: bool = True
+    latency_interval_seconds: int = Field(default=10, ge=5, le=300)
+    latency_ping_count: int = Field(default=4, ge=1, le=10)
+    latency_probe_timeout_seconds: float = Field(default=3.0, ge=0.5, le=30.0)
+    latency_slow_threshold_ms: float = Field(default=200.0, ge=10, le=60000)
+    latency_critical_threshold_ms: float = Field(default=500.0, ge=10, le=60000)
+    latency_packet_loss_threshold_pct: float = Field(default=50.0, ge=0, le=100)
+    latency_alert_cooldown_seconds: int = Field(default=300, ge=0, le=86400)
+    # Optional extra approved targets: comma-separated "key=host" pairs.
+    # Built-in targets are always: ubuntu (ICMP+HTTP health), school-portal
+    # (HTTP), fastapi (HTTP), postgresql (TCP). Nothing else is probed.
+    latency_extra_targets: str = ""
 
     @field_validator("api_prefix")
     @classmethod
@@ -422,20 +424,6 @@ class Settings(BaseSettings):
                 "WAZUH_SYNC_RETRY_MAX_SECONDS must be >= WAZUH_SYNC_RETRY_BASE_SECONDS."
             )
         return self
-
-    @model_validator(mode="after")
-    def validate_email_config(self) -> "Settings":
-        if self.email_enabled and (not self.smtp_host.strip() or not self.smtp_from.strip()):
-            raise ValueError(
-                "EMAIL_ENABLED requires SMTP_HOST and SMTP_FROM to be configured."
-            )
-        return self
-
-    @property
-    def email_configured(self) -> bool:
-        return bool(
-            self.email_enabled and self.smtp_host.strip() and self.smtp_from.strip()
-        )
 
     @field_validator("virustotal_api_url")
     @classmethod

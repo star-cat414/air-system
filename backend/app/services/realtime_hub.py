@@ -101,6 +101,10 @@ def serialize_alert(alert: Any) -> dict[str, Any]:
         "http_status_code": alert.http_status_code,
         "request_path": alert.request_path,
         "event_type": _event_type(alert),
+        "alert_category": getattr(alert, "alert_category", None),
+        "decoder_name": getattr(alert, "decoder_name", None),
+        "agent_name": getattr(alert, "agent_name", None),
+        "status": getattr(alert, "status", None),
         "timestamp": alert.alert_timestamp.isoformat() if alert.alert_timestamp else None,
         "published_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }

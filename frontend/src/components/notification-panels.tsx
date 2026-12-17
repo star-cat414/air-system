@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCheck, MailPlus, Trash2 } from "lucide-react";
+import { CheckCheck, Trash2 } from "lucide-react";
 
 import { CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from "@/lib/auth-constants";
 
@@ -99,43 +99,3 @@ export function MarkAllReadButton() {
   );
 }
 
-export function TestEmailButton() {
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [ok, setOk] = useState<boolean | null>(null);
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={pending}
-        onClick={async () => {
-          setPending(true);
-          setMessage(null);
-          const response = await csrfFetch("/api/notifications/test-email", {
-            method: "POST",
-            body: "{}",
-          });
-          const payload = (await response.json().catch(() => null)) as
-            | { error?: { message?: string } }
-            | null;
-          setPending(false);
-          setOk(response.ok);
-          setMessage(
-            response.ok
-              ? "Test email sent to your account address."
-              : (payload?.error?.message ?? "Test email could not be sent."),
-          );
-        }}
-        className="inline-flex items-center gap-2 rounded-lg border border-soc-line px-3 py-1.5 text-xs text-soc-muted transition hover:text-soc-text disabled:opacity-60"
-      >
-        <MailPlus className="size-3.5" aria-hidden="true" />
-        {pending ? "Sending…" : "Send test email"}
-      </button>
-      {message ? (
-        <span role="status" className={`text-[11px] ${ok ? "text-soc-green" : "text-soc-amber"}`}>
-          {message}
-        </span>
-      ) : null}
-    </span>
-  );
-}

@@ -19,7 +19,7 @@ for the full audit and `docs/` for per-feature detail.
 10. **SOC dashboard** — light-theme enterprise UI (dark toggle retained), charts, alerts/incidents/firewall/policies/response/audit pages.
 11. **Investigation & threat intel** — extended lifecycle, notes/evidence, merged timeline, local indicators.
 12. **Reports & analytics** — range-synced KPIs/charts, CSV/PDF exports, audit-backed history.
-13. **Notifications** — persisted in-app events, dedupe/storm caps, preferences, optional SMTP (off by default).
+13. **Notifications** — persisted in-app events, dedupe/storm caps, and preferences; email delivery has been removed.
 14. **Security testing** — dry-run/protected-IP checks, simulated end-to-end pipeline, authorized Kali probes.
 15. **Continuous monitoring** — scheduled Wazuh sync with tunnel probe, backoff, advisory lock, runtime controls (**off by default**).
 16. **Workflow completion** — VirusTotal reputation (threshold 3, cached, **live-enabled**), analyst IP whitelist (suppress-only, `/whitelist` UI), Telegram delivery + audit (**live-enabled, test sent**), deterministic incident correlation (enabled), enriched response decisions/history. New SOC pages: `/network`, `/web-security`, `/tools`, `/telegram`; overview ranges 15m/1h/24h/7d.

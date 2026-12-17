@@ -2,6 +2,7 @@
 
 import {
   Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -9,6 +10,7 @@ import {
   ComposedChart,
   Legend,
   Line,
+  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -234,6 +236,111 @@ const INCIDENT_TREND_COLORS: Record<string, string> = {
   closed: "#64748B",
   false_positive: "#94A3B8",
 };
+
+export interface OverviewSourcePoint {
+  bucket: string;
+  network: number;
+  web: number;
+  other: number;
+}
+
+export function SecurityActivityChart({ data }: { data: OverviewSourcePoint[] }) {
+  if (data.length === 0) {
+    return <p className="flex h-56 items-center justify-center text-xs text-soc-faint">No security events in this range.</p>;
+  }
+  return (
+    <div className="h-56 w-full" role="img" aria-label="Network and web security events over time">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.55} vertical={false} />
+          <XAxis
+            dataKey="bucket"
+            tickFormatter={formatBucket}
+            tick={{ fill: "#64748B", fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+            minTickGap={28}
+          />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
+          <Line type="monotone" dataKey="network" name="Network" stroke="#0891B2" strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="web" name="Web" stroke="#2563EB" strokeWidth={2} dot={false} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface OverviewTrafficPoint {
+  bucket: string;
+  inbound: number | null;
+  outbound: number | null;
+}
+
+export function NetworkTrafficOverviewChart({ data }: { data: OverviewTrafficPoint[] }) {
+  const hasTraffic = data.some((point) => point.inbound != null || point.outbound != null);
+  if (!hasTraffic) {
+    return <p className="flex h-56 items-center justify-center text-xs text-soc-faint">No traffic measurements in this range.</p>;
+  }
+  return (
+    <div className="h-56 w-full" role="img" aria-label="Inbound and outbound network traffic over time">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.55} vertical={false} />
+          <XAxis
+            dataKey="bucket"
+            tickFormatter={formatBucket}
+            tick={{ fill: "#64748B", fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+            minTickGap={28}
+          />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} formatter={(value, name) => [`${value} Mbps`, String(name)]} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
+          <Area type="monotone" dataKey="inbound" name="Inbound" stroke="#0891B2" fill="#0891B2" fillOpacity={0.16} strokeWidth={2} connectNulls isAnimationActive={false} />
+          <Area type="monotone" dataKey="outbound" name="Outbound" stroke="#7C3AED" fill="#7C3AED" fillOpacity={0.14} strokeWidth={2} connectNulls isAnimationActive={false} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface OverviewLatencyPoint {
+  bucket: string;
+  network_ms: number | null;
+  web_ms: number | null;
+}
+
+export function ResponseTimeChart({ data }: { data: OverviewLatencyPoint[] }) {
+  const hasData = data.some((point) => point.network_ms != null || point.web_ms != null);
+  if (!hasData) {
+    return <p className="flex h-52 items-center justify-center text-xs text-soc-faint">No response-time measurements yet.</p>;
+  }
+  return (
+    <div className="h-52 w-full" role="img" aria-label="Network and web response time over time">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke="#E2E8F0" strokeOpacity={0.55} vertical={false} />
+          <XAxis
+            dataKey="bucket"
+            tickFormatter={formatBucket}
+            tick={{ fill: "#64748B", fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+            minTickGap={28}
+          />
+          <YAxis tick={{ fill: "#64748B", fontSize: 10 }} axisLine={false} tickLine={false} unit=" ms" />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(value) => formatBucket(String(value))} formatter={(value, name) => [`${value ?? "N/A"} ms`, String(name)]} />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#64748B" }} />
+          <Line type="monotone" dataKey="network_ms" name="Network latency" stroke="#0891B2" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
+          <Line type="monotone" dataKey="web_ms" name="Web response" stroke="#2563EB" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
 
 export function IncidentTrendChart({
   data,

@@ -48,9 +48,6 @@ class NotificationPreferencesRead(ORMModel):
     response_approvals: bool = True
     response_executions: bool = True
     system_health: bool = True
-    email_enabled: bool = False
-    email_globally_configured: bool = False
-    email_globally_enabled: bool = False
 
 
 class NotificationPreferencesUpdate(InputModel):
@@ -60,13 +57,6 @@ class NotificationPreferencesUpdate(InputModel):
     response_approvals: bool | None = None
     response_executions: bool | None = None
     system_health: bool | None = None
-    email_enabled: bool | None = None
-
-
-class TestEmailRead(ORMModel):
-    sent: bool
-    recipient: str
-    attempts: int = Field(ge=0)
 
 
 class TelegramStatusRead(ORMModel):

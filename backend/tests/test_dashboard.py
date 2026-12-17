@@ -177,6 +177,11 @@ def test_dashboard_overview_aggregates(
     categories = {entry["category"] for entry in body["categories"]}
     assert "Suricata" in categories
     assert "Authentication / Brute Force" in categories
+    assert sum(
+        bucket["network"] + bucket["web"] + bucket["other"]
+        for bucket in body["source_timeseries"]
+    ) == 2
+    assert body["top_source_ips"] == [{"source_ip": "203.0.113.66", "count": 2}]
 
     invalid = api.get(
         "/api/dashboard/overview", headers=auth_header(users["viewer"]), params={"range_hours": 12}

@@ -30,7 +30,9 @@ from app.schemas.dashboard import (
     DashboardCategoryCount,
     DashboardOverviewRead,
     DashboardResponseBucket,
+    DashboardSourceBucket,
     DashboardTimeBucket,
+    DashboardTopIp,
 )
 
 ALLOWED_RANGES = (0.25, 1, 24, 168, 720, 8760)
@@ -121,6 +123,48 @@ def get_overview(session: Session, *, range_hours: float = 24) -> DashboardOverv
         entry.total += int(count)
         severity_counts[severity] += int(count)
     timeseries = [buckets[key] for key in sorted(buckets)]
+
+    # --- source split over time (Overview network-vs-web line chart)---------
+    # Suricata rows are network. Nginx rows are web. Wazuh rows are split by
+    # the same broad classifier used for category totals, so web-decoder
+    # events are not double-counted or lost.
+    source_grouped = session.execute(
+        select(alert_bucket, Alert.source_type, Alert.alert_category, Alert.decoder_name, func.count())
+        .where(Alert.alert_timestamp >= start)
+        .group_by(alert_bucket, Alert.source_type, Alert.alert_category, Alert.decoder_name)
+    ).all()
+    source_buckets: dict[datetime, DashboardSourceBucket] = {}
+    cursor = _floor(start, granularity=granularity)
+    while cursor <= now:
+        source_buckets[cursor] = DashboardSourceBucket(bucket=cursor, network=0, web=0, other=0)
+        cursor += step
+    for bucket_value, source_type, category, decoder, count in source_grouped:
+        if not isinstance(bucket_value, datetime):
+            continue
+        key = _floor(bucket_value, granularity=granularity)
+        entry = source_buckets.setdefault(
+            key, DashboardSourceBucket(bucket=key, network=0, web=0, other=0)
+        )
+        label = _classify_category(source_type, category, decoder)
+        if label == "Suricata":
+            entry.network += int(count)
+        elif label in {"Nginx / Web", "Web Attacks"}:
+            entry.web += int(count)
+        else:
+            entry.other += int(count)
+
+    top_ip_rows = session.execute(
+        select(Alert.source_ip, func.count())
+        .where(Alert.alert_timestamp >= start, Alert.source_ip.is_not(None))
+        .group_by(Alert.source_ip)
+        .order_by(func.count().desc())
+        .limit(8)
+    ).all()
+    top_source_ips = [
+        DashboardTopIp(source_ip=str(ip_value), count=int(count))
+        for ip_value, count in top_ip_rows
+        if ip_value is not None
+    ]
 
     # --- attack categories ---------------------------------------------------
     category_rows = session.execute(
@@ -215,6 +259,8 @@ def get_overview(session: Session, *, range_hours: float = 24) -> DashboardOverv
         responses_simulated=int(resp_simulated),
         pending_approvals=int(pending_approvals),
         response_activity=[activity[key] for key in sorted(activity)],
+        source_timeseries=[source_buckets[key] for key in sorted(source_buckets)],
+        top_source_ips=top_source_ips,
     )
 
 

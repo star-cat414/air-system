@@ -15,6 +15,7 @@ from app.models.associations import incident_alerts, user_roles
 from app.models.audit_log import AuditLog
 from app.models.blocked_ip import BlockedIP
 from app.models.incident import Incident
+from app.models.latency_measurement import LatencyMeasurement
 from app.models.incident_evidence import IncidentEvidence
 from app.models.incident_note import IncidentNote
 from app.models.ip_reputation import IPReputationCache
@@ -38,6 +39,7 @@ __all__ = [
     "DetectionRule",
     "Incident",
     "IncidentEvidence",
+    "LatencyMeasurement",
     "IncidentNote",
     "IPReputationCache",
     "IPWhitelist",

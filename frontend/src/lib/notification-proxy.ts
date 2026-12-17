@@ -32,9 +32,6 @@ function resolveNotificationsTarget(method: string, segments: string[]): Target 
   if (method === "POST" && segments.length === 1 && segments[0] === "read-all") {
     return { method, path: "/api/notifications/read-all" };
   }
-  if (method === "POST" && segments.length === 1 && segments[0] === "test-email") {
-    return { method, path: "/api/notifications/test-email" };
-  }
   if (
     method === "POST" &&
     segments.length === 2 &&
